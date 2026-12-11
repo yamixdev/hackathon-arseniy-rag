@@ -4,9 +4,14 @@
 !uv.lock
 !README.md
 !app/
-!app/**/*.py
-!app/db/schema.sql
+!app/**
 !scripts/
-!scripts/**/*.py
+!scripts/**
+!web/
+!web/dist/
+!web/dist/**
 **/__pycache__/
 **/*.pyc
+**/.env*
+**/*.db
+**/*.db-*

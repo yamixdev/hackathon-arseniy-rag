@@ -14,8 +14,7 @@ RUN groupadd --system --gid 10001 rag \
 COPY pyproject.toml uv.lock README.md ./
 RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
     uv sync --locked --no-dev --no-cache
-COPY app/ ./app/
-COPY scripts/ ./scripts/
+COPY . .
 
 USER rag
 EXPOSE 8000
