@@ -79,7 +79,6 @@ class LLMClient:
                 json_mode = self._json_mode
             response = self._post(payload, json_mode, deadline)
             if json_mode and response.status_code in {400, 422}:
-                # Some OpenAI-compatible providers only support plain chat completions.
                 response = self._post(payload, False, deadline)
                 if response.is_success:
                     with self._format_lock:
