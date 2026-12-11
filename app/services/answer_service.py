@@ -13,7 +13,7 @@ from app.db.knowledge import COMPANIES, FOLLOW_UP, Fragment, Knowledge, terms
 from app.schemas.ask import Answer, AskRequest, Option, Source
 
 logger = logging.getLogger(__name__)
-CITATION = re.compile(r"(?<!\\)\[([0-9]{1,9})\](?![:(\[])")
+CITATION = re.compile(r"(?<!\\)\[([0-9]+)\](?![:(\[])")
 MARKDOWN = re.compile(r"([\\`*_{}\[\]<>])")
 MAX_FRAGMENT = 3600
 
@@ -66,10 +66,14 @@ def render(generation: Generation, fragments: list[Fragment]) -> Answer:
     if generation.missing:
         return no_answer()
     text = generation.answer.strip()
-    ids = list(dict.fromkeys(int(match) for match in CITATION.findall(text)))
+    markers = CITATION.findall(text)
+    allowed = {str(number) for number in range(1, len(fragments) + 1)}
+    if not set(markers) <= allowed:
+        raise LLMInvalidResponse
+    ids = list(dict.fromkeys(int(marker) for marker in markers))
     if not ids or not re.search(r"[^\W\d_]", CITATION.sub("", text)):
         raise LLMInvalidResponse
-    if set(ids) != set(generation.used) or any(not 1 <= number <= len(fragments) for number in ids):
+    if set(ids) != set(generation.used):
         raise LLMInvalidResponse
     indices = {number: position for position, number in enumerate(ids, 1)}
     return Answer(
@@ -174,7 +178,7 @@ class AnswerService:
             logger.warning("LLM fallback (%s)", type(error).__name__)
             message = "Модель недоступна. Ниже фрагменты из документов."
             if isinstance(error, LLMConfigError):
-                message = "Провайдер отклонил запрос. Проверьте LLM_API_KEY."
+                message = "Проверьте адрес модели и LLM_API_KEY."
             return extract(relevant, message)
         try:
             self.knowledge.cache(key, answer.model_dump_json())

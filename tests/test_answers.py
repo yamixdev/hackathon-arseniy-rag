@@ -182,3 +182,34 @@ def test_model_can_refuse_with_candidates(settings):
         assert result["status"] == "no_answer"
         assert result["sources"] == []
         assert "fake" not in result["answer_md"]
+
+
+def test_invalid_provider_url_uses_extractive_answer(settings):
+    configured = provider_settings(settings).model_copy(
+        update={"llm_base_url": "http://host:broken"}
+    )
+    with TestClient(create_app(configured)) as client:
+        response = client.post("/api/ask", json={"question": QUESTION})
+        assert response.status_code == 200
+        assert response.json()["confidence"] == "low"
+        assert response.json()["sources"][0]["page"] == 2
+
+
+def test_numeric_placeholder_outside_candidate_list_is_rejected(settings):
+    def provider(request):
+        return complete(
+            {
+                "answer": "Корректный источник [1]. Неподтверждённое число [99999999999].",
+                "used": [1],
+                "confidence": "high",
+                "missing": False,
+            }
+        )
+
+    with TestClient(
+        create_app(provider_settings(settings), transport=httpx.MockTransport(provider))
+    ) as client:
+        response = client.post("/api/ask", json={"question": QUESTION})
+        assert response.status_code == 200
+        assert response.json()["confidence"] == "low"
+        assert "Неподтверждённое" not in response.json()["answer_md"]

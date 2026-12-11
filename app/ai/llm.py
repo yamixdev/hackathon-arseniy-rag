@@ -1,4 +1,3 @@
-import logging
 from threading import Lock
 from time import sleep
 from typing import Literal
@@ -7,8 +6,6 @@ import httpx
 from pydantic import BaseModel, Field, ValidationError
 
 from app.config import Settings
-
-logger = logging.getLogger(__name__)
 
 
 class LLMError(Exception):
@@ -92,6 +89,8 @@ class LLMClient:
                 raise LLMUnavailable
             message = response.json()["choices"][0]["message"]["content"]
             return Generation.model_validate_json(message, strict=True)
+        except httpx.InvalidURL as error:
+            raise LLMConfigError from error
         except httpx.TimeoutException as error:
             raise LLMTimeout from error
         except httpx.RequestError as error:
