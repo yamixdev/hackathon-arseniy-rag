@@ -73,11 +73,42 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.14"
+      - name: Create a small source corpus
+        run: |
+          cp .env.ollama.example .env
+          uv run --locked --with python-docx --with pillow python - <<'PY'
+          from pathlib import Path
+
+          from docx import Document
+          from openpyxl import Workbook
+          from PIL import Image, ImageDraw, ImageFont
+
+          root = Path("docs_source")
+          doc = Document()
+          doc.add_heading("Тарифы", 1)
+          doc.add_paragraph("Тариф «Стандарт» стоит 550 рублей в месяц.")
+          doc.save(root / "service.docx")
+
+          book = Workbook()
+          book.active.append(["Команда", "Описание"])
+          book.active.append(["STATUS", "Проверка состояния терминала"])
+          book.save(root / "commands.xlsx")
+          book.close()
+
+          image = Image.new("RGB", (850, 1100), "white")
+          draw = ImageDraw.Draw(image)
+          font = ImageFont.truetype("DejaVuSans.ttf", 28)
+          draw.text((60, 120), "Calibrate the sensor before use.", font=font, fill="black")
+          image.save(root / "calibration.pdf", resolution=100.0)
+          PY
       - name: Build and start with Qwen
-        run: docker compose --env-file .env.ollama.example -f compose.yaml -f compose.ollama.yaml up --build --wait --wait-timeout 420
+        run: docker compose up --build --wait --wait-timeout 480
       - name: Check grounded model response
         run: |
-          docker compose --env-file .env.ollama.example -f compose.yaml -f compose.ollama.yaml exec -T rag python - <<'PY'
+          docker compose exec -T rag python - <<'PY'
           import json
           from urllib.request import Request, urlopen
 
@@ -95,12 +126,16 @@ jobs:
           assert model["model"] == "qwen2.5:3b-instruct" and model["reachable"] is True, model
           assert answer["status"] == "ok" and not answer["generation_error"], answer
           assert "550" in answer["answer_md"], answer
-          assert any(source["doc_id"] == "demo-service" for source in answer["sources"]), answer
+          assert any(source["doc_title"] == "service" for source in answer["sources"]), answer
+          with urlopen(base + "/api/documents", timeout=10) as result:
+              documents = {doc["title"]: doc for doc in json.load(result)["items"]}
+          assert set(documents) == {"service", "commands", "calibration"}, documents
+          assert documents["calibration"]["ocr_used"] and documents["calibration"]["chunks"] > 0
           print("Qwen generated a grounded answer with a document citation.")
           PY
       - name: Show logs
         if: failure()
-        run: docker compose --env-file .env.ollama.example -f compose.yaml -f compose.ollama.yaml logs --no-color --tail 150
+        run: docker compose logs --no-color --tail 150
       - name: Clean up
         if: always()
-        run: docker compose --env-file .env.ollama.example -f compose.yaml -f compose.ollama.yaml down --volumes
+        run: docker compose down --volumes

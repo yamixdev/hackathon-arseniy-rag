@@ -17,6 +17,10 @@ RUN groupadd --system --gid 10001 rag \
 
 COPY pyproject.toml uv.lock README.md ./
 ARG INSTALL_PARSING=0
+RUN if [ "$INSTALL_PARSING" = "1" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
 RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
     if [ "$INSTALL_PARSING" = "1" ]; then \
       uv sync --locked --no-dev --no-cache --group parsing; \

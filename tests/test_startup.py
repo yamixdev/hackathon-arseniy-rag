@@ -169,3 +169,68 @@ def test_rapidocr_uses_writable_model_cache(tmp_path, monkeypatch):
     converter = make_converter(ConversionOptions())
     pipeline = converter.format_to_options[InputFormat.PDF].pipeline_options
     assert pipeline.ocr_options.rapidocr_params["Global.model_root_dir"] == str(cache.resolve())
+
+
+def test_folder_sync_removes_missing_documents_and_keeps_other_imports(tmp_path):
+    from app.db.documents import Documents
+    from app.schemas.documents import IndexedChunk, IndexedDocument
+
+    def document(identifier, text):
+        return IndexedDocument(
+            id=identifier,
+            title=identifier,
+            source_path=f"{identifier}.pdf",
+            visibility=["shared"],
+            chunks=[IndexedChunk(text=text)],
+        )
+
+    db = Database(tmp_path / "kb.db")
+    db.initialize()
+    documents = Documents(db)
+    removed = document("old", "Устаревший фрагмент.")
+    kept = document("current", "Актуальный фрагмент.")
+    other = document("other", "Загружен отдельно.")
+    documents.import_documents([other], if_empty=False)
+    documents.import_documents([kept, removed], if_empty=False, source_root="/documents")
+    documents.import_documents([kept], if_empty=False, source_root="/documents")
+    assert documents.get("old") is None
+    assert documents.get("current") is not None
+    assert documents.get("other") is not None
+    assert not Knowledge(db).search("Устаревший")
+
+
+def test_company_subfolders_and_manifest_override(tmp_path):
+    from openpyxl import Workbook
+
+    from app.parsing.inventory import build_manifest
+
+    (tmp_path / "mielta").mkdir()
+    (tmp_path / "shared").mkdir()
+    for name in ("guide.xlsx", "mielta/contract.xlsx", "shared/notes.xlsx"):
+        book = Workbook()
+        book.active.append(["Пример"])
+        book.save(tmp_path / name)
+        book.close()
+
+    manifest = build_manifest(tmp_path, default_visibility=["smartagro"])
+    records = {doc["source_path"]: doc["visibility"] for doc in manifest["documents"]}
+    assert records == {
+        "guide.xlsx": ["smartagro"],
+        "mielta/contract.xlsx": ["mielta"],
+        "shared/notes.xlsx": ["shared"],
+    }
+    reviewed = {
+        "documents": [{"source_path": "mielta/contract.xlsx", "visibility": ["agrodinamika"]}]
+    }
+    revised = build_manifest(tmp_path, reviewed, default_visibility=["smartagro"])
+    record = next(
+        doc for doc in revised["documents"] if doc["source_path"] == "mielta/contract.xlsx"
+    )
+    assert record["visibility"] == ["agrodinamika"]
+
+
+def test_shared_visibility_cannot_be_combined_with_a_company():
+    from app.parsing.ingestion import parse_visibility
+
+    with pytest.raises(ValueError, match="shared"):
+        parse_visibility("shared,mielta")

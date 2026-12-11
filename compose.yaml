@@ -24,9 +24,11 @@ services:
     volumes:
       - rag-data:/app/data
       - type: bind
-        source: "${RAG_DOCUMENTS_DIR:-./data/docker-input}"
+        source: "${RAG_DOCUMENTS_DIR:-./docs_source}"
         target: /documents
         read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2).close()"]
       interval: 5s

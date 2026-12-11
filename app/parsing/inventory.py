@@ -4,6 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from app.db.knowledge import COMPANY_IDS
+
 SUPPORTED = {".pdf", ".docx", ".xlsx"}
 
 
@@ -74,8 +76,12 @@ def build_manifest(
                 elif "default_visibility" in old:
                     record["default_visibility"] = old["default_visibility"]
             if not record["visibility"] and default_visibility:
-                record["visibility"] = list(default_visibility)
-                record["default_visibility"] = list(default_visibility)
+                folder, separator, _ = record["source_path"].partition("/")
+                if separator and folder.casefold() in COMPANY_IDS | {"shared"}:
+                    record["visibility"] = [folder.casefold()]
+                else:
+                    record["visibility"] = list(default_visibility)
+                record["default_visibility"] = list(record["visibility"])
             records.append(record)
         except Exception as exc:  # noqa: BLE001 - inspect every file in a batch
             errors.append({"source_path": path.relative_to(root).as_posix(), "error": str(exc)})

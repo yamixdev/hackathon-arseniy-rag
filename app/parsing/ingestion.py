@@ -20,6 +20,8 @@ def parse_visibility(value: str) -> list[str]:
     values = list(dict.fromkeys(item.strip() for item in value.split(",") if item.strip()))
     if not values:
         raise ValueError("Document visibility must contain at least one company or shared")
+    if "shared" in values and len(values) > 1:
+        raise ValueError("Use shared by itself or list the companies that can access the document")
     return TypeAdapter(list[CompanyId | Literal["shared"]]).validate_python(values)
 
 
@@ -88,7 +90,7 @@ def ingest_directory(
     write_json(workdir / "index.json", [document.model_dump(mode="json") for document in documents])
     database = Database(db_path)
     database.initialize()
-    count = Documents(database).import_documents(documents, if_empty=False)
+    count = Documents(database).import_documents(documents, if_empty=False, source_root=str(source))
     summary = {
         "documents": count,
         "chunks": sum(len(document.chunks) for document in documents),

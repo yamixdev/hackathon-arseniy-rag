@@ -28,4 +28,6 @@ web/dist/
 *.zip
 
 # Source documents are supplied separately.
-docs_source/
+docs_source/*
+!docs_source/README.md
+!docs_source/corpus-manifest.json

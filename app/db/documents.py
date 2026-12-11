@@ -107,7 +107,13 @@ class Documents:
                 (doc_id,),
             )
 
-    def import_documents(self, documents: list[IndexedDocument], *, if_empty: bool) -> int:
+    def import_documents(
+        self,
+        documents: list[IndexedDocument],
+        *,
+        if_empty: bool,
+        source_root: str | None = None,
+    ) -> int:
         with self.db.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             if if_empty and db.execute("SELECT 1 FROM documents LIMIT 1").fetchone():
@@ -136,6 +142,23 @@ class Documents:
                 )
                 db.execute("DELETE FROM chunks WHERE doc_id = ?", (doc.id,))
                 _insert_chunks(db, doc.id, doc.chunks)
+                if source_root is None:
+                    db.execute("DELETE FROM corpus_documents WHERE doc_id = ?", (doc.id,))
+                else:
+                    db.execute(
+                        """INSERT INTO corpus_documents (doc_id, source_root) VALUES (?, ?)
+                        ON CONFLICT(doc_id) DO UPDATE SET source_root=excluded.source_root""",
+                        (doc.id, source_root),
+                    )
+            if source_root is not None:
+                active = {doc.id for doc in documents}
+                previous = db.execute(
+                    "SELECT doc_id FROM corpus_documents WHERE source_root = ?", (source_root,)
+                ).fetchall()
+                db.executemany(
+                    "DELETE FROM documents WHERE id = ?",
+                    (row for row in previous if row["doc_id"] not in active),
+                )
         return len(documents)
 
     def rebuild_search(self) -> None:
