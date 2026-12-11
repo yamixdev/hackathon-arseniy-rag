@@ -13,7 +13,7 @@ from app.db.knowledge import COMPANIES, FOLLOW_UP, Fragment, Knowledge, terms
 from app.schemas.ask import Answer, AskRequest, Option, Source
 
 logger = logging.getLogger(__name__)
-CITATION = re.compile(r"(?<!\\)\[([1-9][0-9]{0,8})\](?![:(\[])")
+CITATION = re.compile(r"(?<!\\)\[([0-9]{1,9})\](?![:(\[])")
 MARKDOWN = re.compile(r"([\\`*_{}\[\]<>])")
 MAX_FRAGMENT = 3600
 
@@ -69,7 +69,7 @@ def render(generation: Generation, fragments: list[Fragment]) -> Answer:
     ids = list(dict.fromkeys(int(match) for match in CITATION.findall(text)))
     if not ids or not re.search(r"[^\W\d_]", CITATION.sub("", text)):
         raise LLMInvalidResponse
-    if set(ids) != set(generation.used) or any(number > len(fragments) for number in ids):
+    if set(ids) != set(generation.used) or any(not 1 <= number <= len(fragments) for number in ids):
         raise LLMInvalidResponse
     indices = {number: position for position, number in enumerate(ids, 1)}
     return Answer(
@@ -79,6 +79,17 @@ def render(generation: Generation, fragments: list[Fragment]) -> Answer:
         missing_info=False,
         sources=[source(indices[number], fragments[number - 1]) for number in ids],
     )
+
+
+def mentioned_companies(question: str) -> set[str]:
+    text = " " + " ".join(terms(question)) + " "
+    mentioned = set()
+    for company, name, _ in sorted(COMPANIES, key=lambda row: -len(row[1])):
+        phrase = " " + " ".join(terms(name)) + " "
+        if phrase in text:
+            mentioned.add(company)
+            text = text.replace(phrase, " ")
+    return mentioned
 
 
 class AnswerService:
@@ -105,6 +116,10 @@ class AnswerService:
                     Option(id="contract", label="Договор"),
                 ],
             )
+        mentioned = mentioned_companies(question)
+        if request.company and mentioned - {request.company}:
+            return no_answer()
+
         query = " ".join((question, *history))
         fragments = self.knowledge.search(
             query, request.company, request.top_k or self.settings.top_k
@@ -113,6 +128,15 @@ class AnswerService:
             raise ApiError(
                 503, "INDEX_NOT_READY", "Загрузите индекс базы знаний или запустите демо."
             )
+        years = set(re.findall(r"\b(?:19|20)[0-9]{2}\b", question))
+        if years:
+            fragments = [
+                fragment
+                for fragment in fragments
+                if years.intersection(
+                    terms(f"{fragment.doc_title} {fragment.section or ''} {fragment.text}")
+                )
+            ]
         relevant = [
             fragment
             for fragment in fragments

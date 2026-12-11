@@ -8,10 +8,13 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
 from app.ai.llm import LLMClient
+from app.api.documents import ReindexTask
+from app.api.documents import router as documents_router
 from app.api.errors import ApiError, error_response, handle_api_error, handle_validation
 from app.api.routes import router
 from app.config import VERSION, Settings
 from app.db.database import Database
+from app.db.documents import Documents
 from app.db.knowledge import Knowledge
 from app.services.answer_service import AnswerService
 
@@ -28,12 +31,15 @@ def create_app(
         with httpx.Client(timeout=settings.llm_timeout_seconds, transport=transport) as client:
             app.state.settings = settings
             app.state.knowledge = Knowledge(database)
+            app.state.documents = Documents(database)
+            app.state.reindex = ReindexTask()
             app.state.llm = LLMClient(settings, client)
             app.state.answers = AnswerService(settings, app.state.knowledge, app.state.llm)
             yield
 
     app = FastAPI(title="Арсенал RAG", version=VERSION, lifespan=lifespan)
     app.include_router(router)
+    app.include_router(documents_router)
     app.add_exception_handler(ApiError, handle_api_error)
     app.add_exception_handler(RequestValidationError, handle_validation)
 

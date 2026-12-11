@@ -9,6 +9,8 @@ dependencies = [
     "httpx>=0.28",
     "pydantic>=2.10",
     "pydantic-settings>=2.7",
+    "pypdf>=6",
+    "python-multipart>=0.0.26",
     "snowballstemmer>=3.0",
     "uvicorn>=0.34",
 ]

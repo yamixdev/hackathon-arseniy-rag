@@ -8,7 +8,6 @@ import snowballstemmer
 from app.db.database import Database
 
 WORDS = re.compile(r"[a-zа-я0-9]+")
-# re.ASCII disables Unicode case folding. Normalize case before matching Cyrillic.
 STOP_WORDS = frozenset(
     [
         "а",
