@@ -1,4 +1,4 @@
-# Python-generated files
+﻿# Python-generated files
 __pycache__/
 *.py[oc]
 build/
@@ -8,3 +8,20 @@ wheels/
 
 # Virtual environments
 .venv
+.venv/
+
+# Secrets and local data
+.env
+.env.*
+!.env.example
+data/
+
+# Node
+node_modules/
+web/dist/
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+.dsh-tmp/
+*.zip
