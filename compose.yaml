@@ -1,0 +1,36 @@
+services:
+  rag:
+    build: .
+    init: true
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        if [ "$$RAG_DEMO" = "1" ]; then
+          python -m scripts.load_index --demo
+        fi
+        exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+    environment:
+      DB_PATH: /app/data/${RAG_DB_FILE:-demo.db}
+      RAG_DEMO: "${RAG_DEMO:-1}"
+      LLM_MODE: "${LLM_MODE:-mock}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.openai.com/v1}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_MODEL: "${LLM_MODEL:-gpt-4o-mini}"
+      LLM_TIMEOUT_SECONDS: "${LLM_TIMEOUT_SECONDS:-30}"
+      LLM_MAX_RETRIES: "${LLM_MAX_RETRIES:-1}"
+      ABSTAIN_THRESHOLD: "${ABSTAIN_THRESHOLD:-0.5}"
+      TOP_K: "${TOP_K:-8}"
+    ports:
+      - "127.0.0.1:${RAG_PORT:-8000}:8000"
+    volumes:
+      - rag-data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+volumes:
+  rag-data:

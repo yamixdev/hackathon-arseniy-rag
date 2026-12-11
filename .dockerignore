@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!README.md
+!app/
+!app/**/*.py
+!app/db/schema.sql
+!scripts/
+!scripts/**/*.py
+**/__pycache__/
+**/*.pyc
