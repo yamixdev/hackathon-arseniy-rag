@@ -32,7 +32,7 @@
 ```
 
 Типы документов: `manual`, `regulation`, `contract`, `act`, `protocol`, `other`.
-Компании: `arsenal`, `smartagro`, `arsenal-dinamika`. Для общих материалов
+Компании: `mielta`, `smartagro`, `agrodinamika`. Для общих материалов
 используйте `["shared"]`, для частных укажите одну или несколько компаний.
 У договора можно передать `doc_date` и `counterparty`.
 

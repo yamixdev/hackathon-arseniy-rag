@@ -12,7 +12,7 @@
   "status": "degraded",
   "version": "0.1.0",
   "index": {"documents": 4, "chunks": 4, "indexed_at": "2026-12-11T13:58:00Z"},
-  "llm": {"configured": false, "model": "gpt-4o-mini", "reachable": null}
+  "llm": {"configured": false, "model": "", "reachable": null}
 }
 ```
 
@@ -26,6 +26,7 @@
 `GET /api/companies` возвращает объект с массивом `companies`. У каждой компании
 есть `id`, `name`, `kind` (`parent` или `subsidiary`) и `documents`. Счётчик
 показывает число индексированных документов, закреплённых за компанией.
+Допустимые ID: `mielta`, `smartagro`, `agrodinamika`.
 
 ## Вопрос
 
@@ -34,7 +35,7 @@
 ```json
 {
   "question": "Какие тарифы на абонентское обслуживание?",
-  "company": "arsenal",
+  "company": "mielta",
   "top_k": 8,
   "history": [{"role": "user", "content": "…"}, {"role": "assistant", "content": "…"}]
 }
@@ -42,7 +43,9 @@
 
 - `question` обязателен. Длина от 1 до 2000 символов.
 - `company` ограничивает поиск указанной компанией и общими документами.
-  При `null` или отсутствующем поле поиск идёт по всем документам.
+  При `null` поиск учитывает название компании в самом вопросе. Если компания не названа,
+  поиск идёт по всей базе. При нескольких возможных компаниях сервис попросит уточнение,
+  кроме запросов на явное сравнение.
 - `top_k` задаёт число фрагментов от 1 до 8. По умолчанию используется `TOP_K` сервера.
 - `history` опциональна. Допускается до шести сообщений. Предыдущий вопрос
   используется только для разрешения местоимений в текущем.
@@ -87,22 +90,22 @@
 
 ## Поиск
 
-`GET /api/search?q=тарифы&company=arsenal&top_k=8` возвращает `{"items": [...]}`.
+`GET /api/search?q=тарифы&company=mielta&top_k=8` возвращает `{"items": [...]}`.
 Элементы имеют тот же формат, что `sources` в ответе на вопрос. Поиск показывает
 совпадения из FTS до применения порога отказа.
 
 ## Документы
 
-`GET /api/documents?company=arsenal&doc_type=contract&q=договор&limit=50&offset=0`
+`GET /api/documents?company=mielta&doc_type=contract&q=договор&limit=50&offset=0`
 
 ```json
 {
   "items": [
     {
-      "id": "demo-contract-arsenal",
-      "title": "Демо: договор Арсенала",
+      "id": "demo-contract-mielta",
+      "title": "Демо: договор Миэлты",
       "doc_type": "contract",
-      "visibility": ["arsenal"],
+      "visibility": ["mielta"],
       "pages": 3,
       "ocr_used": false,
       "status": "indexed",
@@ -126,6 +129,22 @@
   `GET /api/reindex/{task_id}` показывает статус последней задачи в текущем процессе:
   `started`, `completed` или `error`. Переиндексация использует сохранённые фрагменты.
 
+## Автопроверка
+
+- `POST /api/evaluations` принимает multipart-поле `file` с JSONL или XLSX,
+  возвращает HTTP 202 и состояние нового прогона.
+- `GET /api/evaluations/{id}` возвращает `id`, `status`, `total`, `processed` и `errors`.
+  Статус принимает `running`, `completed` или `failed`.
+- `GET /api/evaluations/{id}/results` скачивает JSONL завершённого прогона.
+  Каждая строка содержит `id`, исходный `question`, `answer`, массив имён документов
+  `sources_found`, время `latency_sec` и `error` (пустая строка при успехе).
+- `POST /api/evaluations/{id}/repeat` запускает новый прогон сохранённого набора.
+  Одновременно активен один прогон. Наборы и результаты хранятся до перезапуска процесса.
+
+При сбое модели ответ чата может содержать выдержки и поле `generation_error`.
+Автопроверка записывает этот код в `error` и сохраняет выдержки в `answer`.
+Эталонные ответы и служебные поля исключаются при чтении набора.
+
 ## Ошибки
 
 ```json
@@ -137,6 +156,8 @@
 | 400 | `BAD_REQUEST` | Пустой или слишком длинный вопрос, повреждённый JSON, неподдерживаемый файл |
 | 404 | `NOT_FOUND` | Ресурс отсутствует |
 | 409 | `REINDEX_IN_PROGRESS` | Переиндексация уже выполняется |
+| 409 | `EVALUATION_IN_PROGRESS` | Выполняется пакетный прогон |
+| 400 | `INVALID_EVALUATION_FILE` | Файл вопросов не соответствует формату |
 | 422 | `VALIDATION_ERROR` | Поля или типы запроса не соответствуют схеме |
 | 503 | `INDEX_NOT_READY` | Индекс пуст |
 | 500 | `INTERNAL` | Внутренняя ошибка сервиса |

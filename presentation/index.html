@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Арсенал RAG · презентация проекта</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e6edf5; color: #14213a; font: 20px/1.45 Arial, sans-serif; }
+    main { min-height: calc(100dvh - 60px); display: grid; place-items: center; padding: 2rem; }
+    section {
+      display: flex; flex-direction: column; justify-content: center;
+      width: min(100%, 1140px); min-height: min(64vh, 650px);
+      padding: clamp(1.6rem, 5vw, 4rem); background: #fff;
+      border-top: 8px solid #276392;
+    }
+    section[hidden] { display: none; }
+    .cover { background: #10233d; color: #fff; border-color: #7ebcfa; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(3rem, 9vw, 6.2rem); line-height: 1.05; }
+    h2 { font-size: clamp(2rem, 5vw, 3.9rem); line-height: 1.08; letter-spacing: -.025em; max-width: 22ch; }
+    .lead { font-size: clamp(1.15rem, 2.4vw, 1.7rem); margin-top: 1.2rem; max-width: 43ch; }
+    .cover .lead { color: #c6d9f2; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; margin-top: 1.5rem; }
+    strong { color: #1a538c; }
+    ul, ol { margin: 1.2rem 0 0; padding-left: 1.4em; }
+    li + li { margin-top: .45rem; }
+    code { font-size: .9em; }
+    kbd, .note { color: #3b506b; }
+    .note { margin-top: 1.2rem; font-size: .86em; }
+    nav {
+      display: flex; justify-content: center; align-items: center; gap: .75rem;
+      padding: .5rem; min-height: 60px; background: #10233d; color: #fff;
+    }
+    button {
+      font: inherit; font-size: .85rem; min-height: 44px; padding: .4rem .8rem;
+      border: 1px solid #99b4d2; border-radius: 6px; background: #213f60; color: inherit; cursor: pointer;
+    }
+    button:disabled { opacity: .48; cursor: default; }
+    button:focus-visible { outline: 3px solid #a8d1fa; outline-offset: 3px; }
+    #position { min-width: 4.5rem; font-variant-numeric: tabular-nums; text-align: center; }
+    @media (max-width: 650px) {
+      main { padding: .7rem; }
+      .grid { grid-template-columns: 1fr; gap: 1rem; }
+    }
+    @media print {
+      @page { size: landscape; margin: 0; }
+      body, main { background: #fff; display: block; padding: 0; }
+      main section, main section[hidden] {
+        display: flex; width: 100%; height: 100vh; min-height: 0; padding: 3rem;
+        break-after: page; print-color-adjust: exact;
+      }
+      main section:last-child { break-after: auto; }
+      nav { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="cover">
+      <h1>Арсенал RAG</h1>
+      <p class="lead">Ассистент для вопросов к инструкциям, регламентам и договорам.</p>
+    </section>
+    <section hidden>
+      <h2>Один вопрос вместо ручного поиска</h2>
+      <p class="lead">Сотрудник формулирует задачу обычными словами, а сервис находит нужный фрагмент корпоративной базы.</p>
+      <p class="note">Поиск можно ограничить Миэлтой, СмартАгро или Агродинамикой.</p>
+    </section>
+    <section hidden>
+      <h2>От документа к проверяемому ответу</h2>
+      <ol>
+        <li>Индекс хранит текст, документ, раздел и страницу.</li>
+        <li>SQLite FTS5 ранжирует фрагменты по BM25 с учётом компании.</li>
+        <li>Модель получает вопрос и отобранные фрагменты.</li>
+        <li>Сервис сверяет ссылки и прикладывает выдержки из индекса.</li>
+      </ol>
+    </section>
+    <section hidden>
+      <h2>Номер в ответе ведёт к источнику</h2>
+      <div class="grid">
+        <p><strong>В чате</strong><br>Клик по номеру открывает выдержку и показывает раздел, страницу и принадлежность документа.</p>
+        <p><strong>При нехватке данных</strong><br>Сервис отвечает отказом или предлагает уточнить компанию. Если модель недоступна, показывает найденные выдержки.</p>
+      </div>
+    </section>
+    <section hidden>
+      <h2>51 вопрос в одном прогоне</h2>
+      <ol>
+        <li>Загрузить набор JSONL или XLSX.</li>
+        <li>Увидеть прогресс. Вопросы идут дословно и в исходном порядке.</li>
+        <li>Скачать JSONL с ответами, источниками, временем и ошибками.</li>
+      </ol>
+      <p class="note">Если один вопрос завершится ошибкой, остальные продолжат выполняться. Эталонные ответы модели не передаются.</p>
+    </section>
+    <section hidden>
+      <h2>Демонстрация на документах</h2>
+      <ol>
+        <li>Задать вопрос об оборудовании и открыть цитату.</li>
+        <li>Включить фильтр компании и проверить видимость источников.</li>
+        <li>Задать вопрос за пределами базы и показать отказ.</li>
+        <li>Загрузить набор вопросов и открыть результат прогона.</li>
+      </ol>
+    </section>
+    <section hidden>
+      <h2>Запуск одной командой</h2>
+      <p class="lead"><code>docker compose up --build</code></p>
+      <p class="note">Для конкурса используется отдельный индекс и API организаторов. Демо-режим работает на синтетических документах.</p>
+    </section>
+    <section hidden>
+      <h2>Качество проверяем на реальном корпусе</h2>
+      <p class="lead">На контрольном прогоне сверяем ключевые факты, ссылки на документы и отказы по вопросам за пределами базы.</p>
+      <p class="note">Исходники, инструкция по запуску и презентация входят в архив команды.</p>
+    </section>
+  </main>
+  <nav aria-label="Слайды">
+    <button id="back" type="button">Назад</button>
+    <span id="position" aria-live="polite"></span>
+    <button id="next" type="button">Далее</button>
+  </nav>
+  <script>
+    const slides = [...document.querySelectorAll("main section")];
+    const back = document.getElementById("back");
+    const next = document.getElementById("next");
+    let index = 0;
+    function show(value) {
+      index = Math.max(0, Math.min(slides.length - 1, value));
+      slides.forEach((slide, i) => { slide.hidden = i !== index; });
+      document.getElementById("position").textContent = (index + 1) + " / " + slides.length;
+      back.disabled = index === 0;
+      next.disabled = index === slides.length - 1;
+    }
+    back.addEventListener("click", () => show(index - 1));
+    next.addEventListener("click", () => show(index + 1));
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        event.preventDefault();
+        show(index + (event.key === "ArrowRight" ? 1 : -1));
+      }
+    });
+    show(0);
+  </script>
+</body>
+</html>
