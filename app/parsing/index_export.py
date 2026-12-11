@@ -1,0 +1,135 @@
+"""Build the existing backend index from reviewed conversion artifacts."""
+
+import json
+from pathlib import Path
+
+from app.parsing.converter import ARTIFACTS
+from app.parsing.inventory import file_hash
+from app.schemas.documents import IndexedChunk, IndexedDocument
+
+
+def split_text(text: str, size: int, overlap: int) -> list[str]:
+    """Split long text near word boundaries with bounded character overlap."""
+    if not 100 <= size <= 25_000 or not 0 <= overlap < size // 2:
+        raise ValueError("Require 100 <= size <= 25000 and 0 <= overlap < size / 2")
+    text = text.strip()
+    parts = []
+    start = 0
+    while start < len(text):
+        end = min(start + size, len(text))
+        if end < len(text):
+            boundary = text.rfind(" ", start + size // 2, end)
+            if boundary > start:
+                end = boundary
+        part = text[start:end].strip()
+        if part:
+            parts.append(part)
+        if end == len(text):
+            break
+        start = max(start + 1, end - overlap)
+    return parts
+
+
+def split_table(text: str, size: int) -> list[str]:
+    """Split Markdown tables between rows, repeating their column headers."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    if len(lines) < 3:
+        if len(text) > 25_000:
+            raise ValueError("Table exceeds the backend limit and has no separable rows")
+        return [text]
+    header = lines[:2]
+    if len("\n".join(header)) >= 25_000:
+        raise ValueError("Table header exceeds the backend limit")
+    parts = []
+    current = list(header)
+    for row in lines[2:]:
+        if len("\n".join([*header, row])) > 25_000:
+            raise ValueError("One table row exceeds the backend limit; manual review required")
+        if len(current) > 2 and len("\n".join([*current, row])) > size:
+            parts.append("\n".join(current))
+            current = list(header)
+        current.append(row)
+    if len(current) > 2:
+        parts.append("\n".join(current))
+    return parts
+
+
+def chunks_from_blocks(
+    blocks: list[dict], size: int = 1800, overlap: int = 200
+) -> list[IndexedChunk]:
+    """Group text by page and section, preserving tables as row-based fragments."""
+    split_text("", size, overlap)
+    chunks = []
+    pending = []
+    location = (None, None)
+
+    def flush() -> None:
+        """Emit accumulated text without crossing source boundaries."""
+        for text in split_text("\n\n".join(pending), size, overlap):
+            chunks.append(IndexedChunk(text=text, page=location[0], section=location[1]))
+        pending.clear()
+
+    for block in blocks:
+        key = (block["page"], block["section"])
+        if key != location or block["kind"] == "table":
+            flush()
+            location = key
+        if block["kind"] == "table":
+            chunks.extend(
+                IndexedChunk(text=text, page=key[0], section=key[1])
+                for text in split_table(block["text"], size)
+            )
+        else:
+            pending.append(block["text"])
+    flush()
+    return chunks
+
+
+def export_documents(
+    manifest: dict, converted: Path, source_root: Path, size: int = 1800, overlap: int = 200
+) -> list[IndexedDocument]:
+    """Validate complete results and explicit visibility before creating an index."""
+    if manifest.get("errors"):
+        raise ValueError("Manifest contains inspection errors")
+    documents = []
+    for entry in manifest["documents"]:
+        if not entry.get("visibility"):
+            raise ValueError(f"Visibility is not reviewed: {entry['source_path']}")
+        identity = entry["id"]
+        # IDs are artifact directory names; reject paths supplied through edited manifests.
+        if Path(identity).name != identity or identity in {".", ".."}:
+            raise ValueError(f"Invalid document ID: {identity}")
+        directory = converted / identity
+        metadata = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))
+        source = (source_root / entry["source_path"]).resolve()
+        if not source.is_relative_to(source_root.resolve()):
+            raise ValueError("Source path escapes the corpus directory")
+        if (
+            metadata["status"] != "success"
+            or not metadata["complete"]
+            or metadata["source_path"] != entry["source_path"]
+            or metadata["sha256"] != entry["sha256"]
+            or file_hash(source) != entry["sha256"]
+        ):
+            raise ValueError(f"Incomplete or stale conversion: {identity}")
+        for artifact in ARTIFACTS:
+            if file_hash(directory / artifact) != metadata["artifact_hashes"][artifact]:
+                raise ValueError(f"Modified conversion artifact: {identity}/{artifact}")
+        blocks = json.loads((directory / "blocks.json").read_text(encoding="utf-8"))
+        documents.append(
+            IndexedDocument(
+                id=identity,
+                title=entry["title"],
+                source_path=entry["source_path"],
+                doc_type=entry["doc_type"],
+                visibility=entry["visibility"],
+                pages=metadata.get("pages") if entry["format"] == "pdf" else None,
+                ocr_used=metadata["ocr_used"],
+                doc_date=entry.get("doc_date"),
+                counterparty=entry.get("counterparty"),
+                chunks=chunks_from_blocks(blocks, size, overlap),
+            )
+        )
+    if not documents or len({d.id for d in documents}) != len(documents):
+        raise ValueError("Index must contain documents with unique IDs")
+    return documents
