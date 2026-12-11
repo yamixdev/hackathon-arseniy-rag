@@ -1,160 +1,145 @@
-# Контракт API (заморожен в 14:10)
+# Контракт HTTP API
 
-Единственный источник правды для P1 (бэкенд) и P3 (фронтенд). Пока контракт не менялся — фронт и
-бэкенд работают параллельно на моках. Любое изменение — только через P1, с записью в конце файла.
+Базовый префикс `/api`. Запросы и ответы используют JSON в UTF-8. Загрузка
+документов использует `multipart/form-data`.
 
-Базовый префикс: `/api`. Формат: JSON, `UTF-8`. Ошибки — единый конверт. Авторизации нет (хакатон).
+## Состояние сервиса
 
-## 1. `GET /api/health`
+`GET /api/health`
 
 ```json
 {
-  "status": "ok",
+  "status": "degraded",
   "version": "0.1.0",
-  "index": { "documents": 58, "chunks": 2411, "indexed_at": "2026-12-11T13:58:00+03:00" },
-  "llm": { "configured": true, "model": "gpt-4o-mini", "reachable": true }
+  "index": {"documents": 4, "chunks": 4, "indexed_at": "2026-12-11T13:58:00Z"},
+  "llm": {"configured": false, "model": "gpt-4o-mini", "reachable": null}
 }
 ```
 
-`status`: `ok` | `degraded` (нет ключа или индекса) | `error`. Фронтенд показывает бейдж в шапке.
+`status` принимает `ok` при готовом индексе и настроенной модели или `degraded`
+при пустом индексе, в режиме демо или после ошибки провайдера.
+`reachable` описывает последний запрос к модели. До первого запроса поле равно
+`null`. Проверка состояния сама к провайдеру не обращается.
 
-## 2. `GET /api/companies`
+## Компании
 
-```json
-{ "companies": [
-  { "id": "arsenal", "name": "Арсенал", "kind": "parent", "documents": 21 },
-  { "id": "smartagro", "name": "СмартАгро", "kind": "subsidiary", "documents": 18 },
-  { "id": "arsenal-dinamika", "name": "Арсенал Динамика", "kind": "subsidiary", "documents": 19 }
-] }
-```
+`GET /api/companies` возвращает объект с массивом `companies`. У каждой компании
+есть `id`, `name`, `kind` (`parent` или `subsidiary`) и `documents`. Счётчик
+показывает число индексированных документов, закреплённых за компанией.
 
-## 3. `POST /api/ask` — основной эндпоинт
+## Вопрос
 
-Запрос:
+`POST /api/ask`
 
 ```json
 {
   "question": "Какие тарифы на абонентское обслуживание?",
   "company": "arsenal",
   "top_k": 8,
-  "history": [{ "role": "user", "content": "…" }, { "role": "assistant", "content": "…" }]
+  "history": [{"role": "user", "content": "…"}, {"role": "assistant", "content": "…"}]
 }
 ```
 
-- `question` — обязателен, 1–2000 символов.
-- `company` — `null`/отсутствует = искать по всем доступным документам (ответ помечает компании).
-- `history` — опционально, последние 3 пары; используется только для разрешения местоимений.
+- `question` обязателен. Длина от 1 до 2000 символов.
+- `company` ограничивает поиск указанной компанией и общими документами.
+  При `null` или отсутствующем поле поиск идёт по всем документам.
+- `top_k` задаёт число фрагментов от 1 до 8. По умолчанию используется `TOP_K` сервера.
+- `history` опциональна. Допускается до шести сообщений. Предыдущий вопрос
+  используется только для разрешения местоимений в текущем.
 
-Ответ 200:
+Пример ответа HTTP 200:
 
 ```json
 {
-  "request_id": "q_01HX…",
+  "request_id": "q_0123456789abcdef",
   "status": "ok",
-  "answer_md": "Тариф «Стандарт» — 550 ₽/мес, включает размещение на сервере, SIM-карту, техподдержку… [1]",
+  "answer_md": "Тариф «Стандарт» стоит 550 рублей в месяц [1].",
   "confidence": "high",
   "missing_info": false,
   "sources": [
     {
       "id": 1,
-      "chunk_id": 1823,
-      "doc_id": "abonentskoe-obsluzhivanie",
-      "doc_title": "Абонентское обслуживание",
+      "chunk_id": 1,
+      "doc_id": "demo-service",
+      "doc_title": "Демо: абонентское обслуживание",
       "company": "shared",
       "doc_type": "regulation",
       "page": 2,
-      "section": "3. Тарифы",
-      "snippet": "550 руб./мес — тариф «Стандарт» (основная масса клиентов)…",
-      "score": 12.84
+      "section": "Тарифы",
+      "snippet": "Тариф «Стандарт» для абонентского обслуживания стоит 550 рублей в месяц…",
+      "score": 1.94
     }
   ],
-  "latency_ms": 4210
+  "latency_ms": 180
 }
 ```
 
-`status`:
+`id` соответствует номеру ссылки в `answer_md`. `page` и `section` равны `null`,
+если метаданных нет в индексе. `score` содержит оценку BM25. `confidence` принимает
+`high`, `medium` или `low`.
 
-| Значение | Когда | Что показывает UI |
-|---|---|---|
-| `ok` | ответ найден | ответ + источники |
-| `no_answer` | данных нет | «В документах нет информации…» + подсказка, что искать |
-| `clarification` | вопрос неоднозначный/короткий | уточняющий вопрос + кнопки-варианты |
-| `error` | сбой LLM или индекса | текст ошибки человеческим языком |
+| Статус | Поведение интерфейса |
+|---|---|
+| `ok` | Показывает ответ и карточки источников. Режим демо и резервный ответ содержат выдержки с `confidence: "low"`. |
+| `no_answer` | Показывает отказ. Список источников пуст. |
+| `clarification` | Показывает текст уточнения в поле `question` и кнопки из `options: [{id, label}]`. |
+| `error` | Зарезервировано для ошибок внутри ответа. Ошибки текущего API передаются HTTP-кодами. |
 
-`clarification` дополнительно:
+## Поиск
 
-```json
-{ "status": "clarification", "question": "Уточните, о какой компании речь?",
-  "options": [ { "id": "arsenal", "label": "Арсенал" }, { "id": "smartagro", "label": "СмартАгро" } ] }
-```
+`GET /api/search?q=тарифы&company=arsenal&top_k=8` возвращает `{"items": [...]}`.
+Элементы имеют тот же формат, что `sources` в ответе на вопрос. Поиск показывает
+совпадения из FTS до применения порога отказа.
 
-## 4. `POST /api/ask/stream` — SSE (P1-приоритет, не блокирует v0)
-
-`Content-Type: text/event-stream`, события:
-
-```
-event: status   data: {"stage":"retrieval"}
-event: sources  data: {"sources":[...]}          // источники приходят до текста ответа
-event: token    data: {"text":"Тариф "}
-event: done     data: {"request_id":"q_…","latency_ms":4100,"status":"ok"}
-event: error    data: {"code":"LLM_TIMEOUT","message":"…"}
-```
-
-## 5. Документы
+## Документы
 
 `GET /api/documents?company=arsenal&doc_type=contract&q=договор&limit=50&offset=0`
 
 ```json
-{ "items": [
-  { "id": "dog-202411130000-137673s-a-011", "title": "Договор № 137673С-А",
-    "doc_type": "contract", "visibility": ["arsenal"], "pages": 11,
-    "ocr_used": true, "status": "indexed", "doc_date": "2024-11-13",
-    "counterparty": "…", "chunks": 34 }
-], "total": 1 }
+{
+  "items": [
+    {
+      "id": "demo-contract-arsenal",
+      "title": "Демо: договор Арсенала",
+      "doc_type": "contract",
+      "visibility": ["arsenal"],
+      "pages": 3,
+      "ocr_used": false,
+      "status": "indexed",
+      "doc_date": null,
+      "counterparty": null,
+      "chunks": 1
+    }
+  ],
+  "total": 1
+}
 ```
 
-`GET /api/documents/{id}` → то же + `sections: [{title, page}]` (для оглавления в UI).
+- `GET /api/documents/{id}` возвращает карточку и `sections: [{title, page}]`.
+- `POST /api/documents` принимает `file` и опциональное поле `visibility` со списком
+  ID через запятую. По умолчанию используется `shared`. Поддерживаются PDF с текстовым
+  слоем, Markdown и TXT, размер до 10 МиБ. Ответ HTTP 202 содержит
+  `{"doc_id":"…","status":"indexing"}`. Карточка показывает `indexing`, затем
+  `indexed` или `error`. Для сканов требуется внешний OCR и импорт.
+- `DELETE /api/documents/{id}` возвращает HTTP 204. Документ и его фрагменты удаляются из индекса.
+- `POST /api/reindex` возвращает HTTP 202 и `{"task_id":"…","status":"started"}`.
+  `GET /api/reindex/{task_id}` показывает статус последней задачи в текущем процессе:
+  `started`, `completed` или `error`. Переиндексация использует сохранённые фрагменты.
 
-`POST /api/documents` — `multipart/form-data`, поле `file` (+ опционально `visibility`), ответ 202:
+## Ошибки
 
 ```json
-{ "doc_id": "new-upload-1", "status": "indexing" }
+{"error": {"code": "INDEX_NOT_READY", "message": "Загрузите индекс базы знаний или запустите демо.", "details": null}}
 ```
 
-Статус готовности — через `GET /api/documents/{id}` (`status`: `indexing` → `indexed`).
-
-`DELETE /api/documents/{id}` → 204. `POST /api/reindex` → `{ "task_id": "…", "status": "started" }`.
-
-## 6. Статистика и обратная связь (P2-приоритет)
-
-`GET /api/stats` → `{ "questions_total": 128, "no_answer_rate": 0.13, "avg_latency_ms": 3900,
-"top_questions": [{ "question": "…", "count": 7 }] }`
-
-`POST /api/feedback` `{ "request_id": "q_…", "value": 1 }` → 204.
-
-## 7. Ошибки
-
-```json
-{ "error": { "code": "LLM_TIMEOUT", "message": "Модель не ответила за 30 секунд", "details": null } }
-```
-
-| HTTP | code | Причина |
+| HTTP | Код | Причина |
 |---|---|---|
-| 400 | `BAD_REQUEST` | пустой вопрос, слишком длинный, битый JSON |
-| 404 | `NOT_FOUND` | нет документа |
-| 422 | `VALIDATION_ERROR` | схема не сошлась (Pydantic) |
-| 503 | `INDEX_NOT_READY` | индекс не построен — подсказать `uv run python -m scripts.ingest` |
-| 502 | `LLM_UNAVAILABLE` / `LLM_TIMEOUT` / `LLM_RATE_LIMIT` | проблема с провайдером |
-| 500 | `INTERNAL` | всё остальное, без стектрейса наружу |
+| 400 | `BAD_REQUEST` | Пустой или слишком длинный вопрос, повреждённый JSON, неподдерживаемый файл |
+| 404 | `NOT_FOUND` | Ресурс отсутствует |
+| 409 | `REINDEX_IN_PROGRESS` | Переиндексация уже выполняется |
+| 422 | `VALIDATION_ERROR` | Поля или типы запроса не соответствуют схеме |
+| 503 | `INDEX_NOT_READY` | Индекс пуст |
+| 500 | `INTERNAL` | Внутренняя ошибка сервиса |
 
-## 8. Мок для фронтенда (P3)
-
-До готовности бэкенда P3 работает на `web/src/api/mock.ts`: те же схемы, 3 предзаготовленных ответа
-(`ok`, `no_answer`, `clarification`) с задержкой 800 мс. Позже меняется одна константа
-`USE_MOCK = false` — интерфейс не переписывается.
-
-## 9. Журнал изменений контракта
-
-| Дата | Изменение | Кто |
-|---|---|---|
-| 14:10 | v1 заморожен | P1 |
+SSE, статистика и обратная связь остаются в планах. Встроенный Swagger показывает
+доступные операции по адресу `/docs`.

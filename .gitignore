@@ -25,3 +25,6 @@ web/dist/
 .ruff_cache/
 .dsh-tmp/
 *.zip
+
+# Source documents are supplied separately.
+docs_source/
