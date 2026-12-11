@@ -18,6 +18,10 @@ dependencies = [
 
 [dependency-groups]
 dev = ["httpx2>=2", "pytest>=8.3", "ruff>=0.11"]
+parsing = [
+    "docling>=2.158.0",
+    "onnxruntime>=1.32.0",
+]
 
 [tool.uv]
 package = false
