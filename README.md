@@ -17,11 +17,19 @@ docker compose up --build
 
 ## Локальный Qwen через Ollama
 
-```bash
-docker compose -f compose.yaml -f compose.ollama.yaml up --build
+Скопируйте [шаблон](.env.ollama.example) в `.env.ollama`. В нём заданы модель,
+таймаут, порт и демо-база `contest-demo.db`.
+
+```powershell
+Copy-Item .env.ollama.example .env.ollama
+docker compose --env-file .env.ollama -f compose.yaml -f compose.ollama.yaml up --build
 ```
 
-Compose запускает Ollama и загружает `qwen2.5:3b-instruct`, если его ещё нет в томе
+Для своего корпуса в `.env.ollama` установите `RAG_DEMO=0` и `RAG_DB_FILE=kb.db`.
+Compose откроет `/app/data/kb.db` в томе `rag-data`. После старта загрузите готовый
+индекс в этот контейнер командами из раздела «Конкурсный режим».
+
+Compose запускает Ollama и загружает модель из `OLLAMA_MODEL` (по умолчанию `qwen2.5:3b-instruct`), если её ещё нет в томе
 `ollama-models`. Это тот же тег, что в [rag-assistent](https://github.com/TemaDrakoshef/rag-assistent/blob/5afa620/app/config.py).
 При первом запуске нужны интернет и место для образа Ollama и модели (модель около 1,9 ГБ).
 Доступ к Ollama в этом режиме остаётся внутри сети Compose.

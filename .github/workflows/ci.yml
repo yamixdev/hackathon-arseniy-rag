@@ -74,10 +74,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Build and start with Qwen
-        run: docker compose -f compose.yaml -f compose.ollama.yaml up --build --wait --wait-timeout 420
+        run: docker compose --env-file .env.ollama.example -f compose.yaml -f compose.ollama.yaml up --build --wait --wait-timeout 420
       - name: Check grounded model response
         run: |
-          docker compose -f compose.yaml -f compose.ollama.yaml exec -T rag python - <<'PY'
+          docker compose --env-file .env.ollama.example -f compose.yaml -f compose.ollama.yaml exec -T rag python - <<'PY'
           import json
           from urllib.request import Request, urlopen
 
@@ -100,7 +100,7 @@ jobs:
           PY
       - name: Show logs
         if: failure()
-        run: docker compose -f compose.yaml -f compose.ollama.yaml logs --no-color --tail 150
+        run: docker compose --env-file .env.ollama.example -f compose.yaml -f compose.ollama.yaml logs --no-color --tail 150
       - name: Clean up
         if: always()
-        run: docker compose -f compose.yaml -f compose.ollama.yaml down --volumes
+        run: docker compose --env-file .env.ollama.example -f compose.yaml -f compose.ollama.yaml down --volumes
