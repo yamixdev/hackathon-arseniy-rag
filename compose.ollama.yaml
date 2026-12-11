@@ -1,0 +1,46 @@
+x-ollama-image: &ollama-image ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
+x-ollama-model: &ollama-model qwen2.5:3b-instruct
+
+services:
+  rag:
+    depends_on:
+      ollama-model:
+        condition: service_completed_successfully
+    environment:
+      LLM_MODE: real
+      LLM_BASE_URL: http://ollama:11434/v1
+      LLM_API_KEY: ollama
+      LLM_MODEL: *ollama-model
+      LLM_TIMEOUT_SECONDS: "${OLLAMA_TIMEOUT_SECONDS:-90}"
+
+  ollama:
+    image: *ollama-image
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_CONTEXT_LENGTH: "16384"
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "OLLAMA_HOST=http://127.0.0.1:11434 ollama list >/dev/null"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  ollama-model:
+    image: *ollama-image
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: *ollama-model
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        if ! ollama show "$$OLLAMA_MODEL" >/dev/null 2>&1; then
+          ollama pull "$$OLLAMA_MODEL"
+        fi
+
+volumes:
+  ollama-models:

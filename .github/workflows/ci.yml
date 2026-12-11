@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      ollama_smoke:
+        description: Run the local Qwen integration test
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -55,3 +60,47 @@ jobs:
       - name: Clean up
         if: always()
         run: docker compose down --volumes
+
+  ollama:
+    name: Ollama Qwen integration
+    if: github.event_name == 'workflow_dispatch' && inputs.ollama_smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      OLLAMA_TIMEOUT_SECONDS: "120"
+      LLM_MAX_RETRIES: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and start with Qwen
+        run: docker compose -f compose.yaml -f compose.ollama.yaml up --build --wait --wait-timeout 420
+      - name: Check grounded model response
+        run: |
+          docker compose -f compose.yaml -f compose.ollama.yaml exec -T rag python - <<'PY'
+          import json
+          from urllib.request import Request, urlopen
+
+          base = "http://127.0.0.1:8000"
+          question = {"question": "Сколько стоит тариф «Стандарт» в месяц?"}
+          request = Request(
+              base + "/api/ask",
+              data=json.dumps(question).encode(),
+              headers={"Content-Type": "application/json"},
+          )
+          with urlopen(request, timeout=130) as result:
+              answer = json.load(result)
+          with urlopen(base + "/api/health", timeout=10) as result:
+              model = json.load(result)["llm"]
+          assert model["model"] == "qwen2.5:3b-instruct" and model["reachable"] is True, model
+          assert answer["status"] == "ok" and not answer["generation_error"], answer
+          assert "550" in answer["answer_md"], answer
+          assert any(source["doc_id"] == "demo-service" for source in answer["sources"]), answer
+          print("Qwen generated a grounded answer with a document citation.")
+          PY
+      - name: Show logs
+        if: failure()
+        run: docker compose -f compose.yaml -f compose.ollama.yaml logs --no-color --tail 150
+      - name: Clean up
+        if: always()
+        run: docker compose -f compose.yaml -f compose.ollama.yaml down --volumes

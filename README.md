@@ -15,6 +15,45 @@ docker compose up --build
 `contest-demo.db` в томе `rag-data`. Демо отвечает выдержками без ключа. Порт можно
 изменить через `RAG_PORT`. [Swagger](http://127.0.0.1:8000/docs) доступен для проверки API.
 
+## Локальный Qwen через Ollama
+
+```bash
+docker compose -f compose.yaml -f compose.ollama.yaml up --build
+```
+
+Compose запускает Ollama и загружает `qwen2.5:3b-instruct`, если его ещё нет в томе
+`ollama-models`. Это тот же тег, что в [rag-assistent](https://github.com/TemaDrakoshef/rag-assistent/blob/5afa620/app/config.py).
+При первом запуске нужны интернет и место для образа Ollama и модели (модель около 1,9 ГБ).
+Доступ к Ollama в этом режиме остаётся внутри сети Compose.
+
+Если Ollama уже запущена на ноутбуке, используйте обычный `compose.yaml` и эти
+значения в `.env`. В `LLM_MODEL` укажите имя из `ollama list`.
+
+```dotenv
+LLM_MODE=real
+LLM_BASE_URL=http://host.docker.internal:11434/v1
+LLM_MODEL=qwen2.5:3b-instruct
+LLM_API_KEY=ollama
+LLM_TIMEOUT_SECONDS=90
+```
+
+Без Docker на том же ноутбуке адрес будет `http://127.0.0.1:11434/v1`.
+
+## DeepSeek API
+
+Для публичного DeepSeek API в `.env` укажите следующие значения и запустите
+`docker compose up --build`.
+
+```dotenv
+LLM_MODE=real
+LLM_BASE_URL=https://api.deepseek.com
+LLM_MODEL=deepseek-flash
+LLM_API_KEY=
+```
+
+Заполните `LLM_API_KEY` своим ключом. Для конкурса используйте значения, выданные
+или одобренные организаторами.
+
 ## Конкурсный режим
 
 Скопируйте `.env.example` в `.env` и задайте `RAG_DEMO=0`, `RAG_DB_FILE=kb.db`,
@@ -22,11 +61,14 @@ docker compose up --build
 В реальном режиме модель получает вопрос и найденные фрагменты. Используйте
 только выданный организаторами адрес. Храните ключ в `.env`.
 
-Подготовьте индекс по [формату базы знаний](docs/KNOWLEDGE-BASE.md) и загрузите
+Распакуйте исходные PDF, DOCX и XLSX в `docs_source/` в корне проекта.
+[Инструкция по парсингу](docs/PARSING.md) описывает OCR и экспорт в `data/index.json`.
+Заполните видимость в манифесте перед экспортом. Если готовый `data/index.json`
+уже есть, сразу загрузите
 его в запущенный сервис:
 
 ```bash
-docker compose cp index.json rag:/tmp/index.json
+docker compose cp data/index.json rag:/tmp/index.json
 docker compose exec rag python -m scripts.load_index --file /tmp/index.json
 ```
 
@@ -43,6 +85,10 @@ docker compose exec rag python -m scripts.load_index --file /tmp/index.json
 ошибки отдельного вопроса. По завершении скачайте JSONL с полями `id`,
 `question`, `answer`, `sources_found`, `latency_sec` и `error`.
 Повторный прогон доступен по кнопке. Последние прогоны хранятся до перезапуска сервиса.
+
+Для командной проверки есть [вопросы к демо](examples/demo-questions.jsonl)
+и [примеры по корпусу](examples/corpus-questions.jsonl). Загружайте их через
+«Автопроверку» после подготовки соответствующей базы.
 
 ## Запуск без Docker
 
