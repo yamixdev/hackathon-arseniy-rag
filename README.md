@@ -74,3 +74,5 @@ Smoke-тест запускайте при работающем демо-сер�
 - [Формат индекса и интеграция OCR](docs/KNOWLEDGE-BASE.md)
 - [Архитектура и сценарии приёмки](docs/PLAN.md)
 - [Задачи команды](docs/TASKS.md)
+- [Конвертация PDF, Word и Excel на Docling](docs/PARSING.md)
+- [План работы P2](docs/P2-PARSING-PLAN.md)
