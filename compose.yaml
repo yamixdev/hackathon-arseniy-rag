@@ -1,15 +1,10 @@
 services:
   rag:
-    build: .
+    build:
+      context: .
+      args:
+        INSTALL_PARSING: "${RAG_DOCUMENTS_DIR:+1}"
     init: true
-    command:
-      - /bin/sh
-      - -ec
-      - |
-        if [ "$$RAG_DEMO" = "1" ]; then
-          python -m scripts.load_index --demo
-        fi
-        exec uvicorn app.main:app --host 0.0.0.0 --port 8000
     environment:
       DB_PATH: /app/data/${RAG_DB_FILE:-contest-demo.db}
       RAG_DEMO: "${RAG_DEMO:-1}"
@@ -21,16 +16,23 @@ services:
       LLM_MAX_RETRIES: "${LLM_MAX_RETRIES:-1}"
       ABSTAIN_THRESHOLD: "${ABSTAIN_THRESHOLD:-0.5}"
       TOP_K: "${TOP_K:-8}"
+      RAG_DOCUMENTS_PATH: "${RAG_DOCUMENTS_DIR:+/documents}"
+      RAG_DOCUMENT_VISIBILITY: "${RAG_DOCUMENT_VISIBILITY:-shared}"
+      RAG_OCR_ENGINE: "${RAG_OCR_ENGINE:-rapidocr}"
     ports:
       - "127.0.0.1:${RAG_PORT:-8000}:8000"
     volumes:
       - rag-data:/app/data
+      - type: bind
+        source: "${RAG_DOCUMENTS_DIR:-./data/docker-input}"
+        target: /documents
+        read_only: true
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2).close()"]
       interval: 5s
       timeout: 3s
       retries: 12
-      start_period: 5s
+      start_period: ${RAG_START_PERIOD:-30m}
 
 volumes:
   rag-data:

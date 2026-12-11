@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import time
 from dataclasses import asdict, dataclass
 from importlib.metadata import version
@@ -52,7 +53,12 @@ def make_converter(options: ConversionOptions):
     pipeline.table_structure_options.mode = TableFormerMode.ACCURATE
     mode = OcrMode.FULL_PAGE if options.force_ocr else OcrMode.DEFAULT
     if options.ocr == "rapidocr":
-        pipeline.ocr_options = RapidOcrOptions(lang=["cyrillic"], mode=mode)
+        rapidocr_params = {}
+        if cache_dir := os.environ.get("RAPIDOCR_MODEL_DIR"):
+            rapidocr_params["Global.model_root_dir"] = str(Path(cache_dir).resolve())
+        pipeline.ocr_options = RapidOcrOptions(
+            lang=["cyrillic"], mode=mode, rapidocr_params=rapidocr_params
+        )
     elif options.ocr == "tesseract":
         pipeline.ocr_options = TesseractCliOcrOptions(lang=["rus", "eng"], mode=mode)
     if options.artifacts_path:

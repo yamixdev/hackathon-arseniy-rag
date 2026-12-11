@@ -51,6 +51,37 @@ def source_record(path: Path, root: Path) -> dict:
     }
 
 
+def build_manifest(
+    source: Path, previous: dict | None = None, default_visibility: list[str] | None = None
+) -> dict:
+    """Refresh inventory while preserving reviewed metadata and unchanged blank pages."""
+    root = source if source.is_dir() else source.parent
+    old_records = {item["source_path"]: item for item in (previous or {}).get("documents", [])}
+    records = []
+    errors = []
+    for path in discover(source):
+        try:
+            record = inspect_source(path, root)
+            old = old_records.get(record["source_path"], {})
+            for field in ("id", "title", "doc_type", "visibility", "doc_date", "counterparty"):
+                if field in old:
+                    record[field] = old[field]
+            if old.get("sha256") == record["sha256"] and "verified_blank_pages" in old:
+                record["verified_blank_pages"] = old["verified_blank_pages"]
+            if old.get("default_visibility") == old.get("visibility"):
+                if default_visibility is not None:
+                    record["visibility"] = []
+                elif "default_visibility" in old:
+                    record["default_visibility"] = old["default_visibility"]
+            if not record["visibility"] and default_visibility:
+                record["visibility"] = list(default_visibility)
+                record["default_visibility"] = list(default_visibility)
+            records.append(record)
+        except Exception as exc:  # noqa: BLE001 - inspect every file in a batch
+            errors.append({"source_path": path.relative_to(root).as_posix(), "error": str(exc)})
+    return {"documents": records, "errors": errors}
+
+
 def inspect_source(path: Path, root: Path) -> dict:
     """Inspect pages, paragraphs, sheets and formula caches using native readers."""
     record = source_record(path, root)

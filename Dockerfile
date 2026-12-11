@@ -5,17 +5,27 @@ WORKDIR /app
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    UV_PYTHON_DOWNLOADS=never
+    UV_PYTHON_DOWNLOADS=never \
+    HOME=/app/data \
+    XDG_CACHE_HOME=/app/data/cache \
+    HF_HOME=/app/data/cache/huggingface \
+    RAPIDOCR_MODEL_DIR=/app/data/cache/rapidocr
 
 RUN groupadd --system --gid 10001 rag \
     && useradd --system --uid 10001 --gid rag --no-create-home rag \
     && install -d -o rag -g rag /app/data
 
 COPY pyproject.toml uv.lock README.md ./
+ARG INSTALL_PARSING=0
 RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
-    uv sync --locked --no-dev --no-cache
+    if [ "$INSTALL_PARSING" = "1" ]; then \
+      uv sync --locked --no-dev --no-cache --group parsing; \
+    else \
+      uv sync --locked --no-dev --no-cache; \
+    fi
 COPY . .
 
 USER rag
 EXPOSE 8000
+ENTRYPOINT ["python", "-m", "scripts.start"]
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
