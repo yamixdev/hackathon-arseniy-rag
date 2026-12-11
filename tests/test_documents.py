@@ -12,7 +12,7 @@ def test_upload_search_reindex_and_delete(tmp_path):
             files={
                 "file": ("sample.md", "# Настройка\nКалибровка датчика включает проверку питания.")
             },
-            data={"visibility": "arsenal"},
+            data={"visibility": "mielta"},
         )
         assert upload.status_code == 202
         doc_id = upload.json()["doc_id"]
@@ -22,7 +22,7 @@ def test_upload_search_reindex_and_delete(tmp_path):
         assert client.get("/api/documents?company=smartagro").json() == {"items": [], "total": 0}
         assert client.get("/api/documents?q=sample").json()["total"] == 1
 
-        data = {"question": "Как провести калибровку датчика?", "company": "arsenal"}
+        data = {"question": "Как провести калибровку датчика?", "company": "mielta"}
         answer = client.post("/api/ask", json=data).json()
         assert answer["status"] == "ok"
         assert answer["sources"][0]["doc_id"] == doc_id

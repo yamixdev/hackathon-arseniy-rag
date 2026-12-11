@@ -64,16 +64,16 @@ def test_company_filter_applies_before_model_and_search(settings):
         question = "Каков срок действия договора обслуживания?"
         answer = client.post("/api/ask", json={"question": question, "company": "smartagro"}).json()
         assert answer["status"] == "ok"
-        assert requests and all(fragment["company"] != "arsenal" for fragment in requests[0])
+        assert requests and all(fragment["company"] != "mielta" for fragment in requests[0])
         assert answer["sources"][0]["company"] == "smartagro"
         assert answer["sources"][0]["page"] == 5
         results = client.get("/api/search", params={"q": question, "company": "smartagro"}).json()
-        assert results["items"] and all(item["company"] != "arsenal" for item in results["items"])
+        assert results["items"] and all(item["company"] != "mielta" for item in results["items"])
 
         foreign = client.post(
             "/api/ask",
             json={
-                "question": "Каков срок действия договора Арсенала 2024 года?",
+                "question": "Каков срок действия договора Миэлты 2024 года?",
                 "company": "smartagro",
             },
         )

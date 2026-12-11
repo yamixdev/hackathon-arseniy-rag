@@ -83,16 +83,17 @@ def terms(text: str) -> list[str]:
 
 
 COMPANIES = (
-    ("arsenal", "Арсенал", "parent"),
+    ("mielta", "Миэлта", "parent"),
     ("smartagro", "СмартАгро", "subsidiary"),
-    ("arsenal-dinamika", "Арсенал Динамика", "subsidiary"),
+    ("agrodinamika", "Агродинамика", "subsidiary"),
 )
-VISIBLE = """(
-    :company IS NULL OR EXISTS (
+COMPANY_IDS = frozenset(company for company, _, _ in COMPANIES)
+COMPANY_SQL = ", ".join(f"'{company}'" for company in (*sorted(COMPANY_IDS), "shared"))
+VISIBLE = f"""EXISTS (
+
         SELECT 1 FROM json_each(d.visibility) AS v
-        WHERE v.value IN ('shared', :company)
-    )
-) AND json_array_length(d.visibility) > 0"""
+        WHERE v.value IN ({COMPANY_SQL}) AND (:company IS NULL OR v.value IN ('shared', :company))
+)"""
 
 
 @dataclass(frozen=True)
@@ -180,7 +181,11 @@ class Knowledge:
                     chunk_id=row["id"],
                     doc_id=row["doc_id"],
                     doc_title=row["title"],
-                    company="shared" if "shared" in visibility else company or visibility[0],
+                    company=(
+                        "shared"
+                        if "shared" in visibility
+                        else company or next(value for value in visibility if value in COMPANY_IDS)
+                    ),
                     doc_type=row["doc_type"],
                     page=row["page"],
                     section=row["section"],

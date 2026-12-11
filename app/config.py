@@ -19,11 +19,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     db_path: Path = Path("data/kb.db")
-    web_dist: Path = ROOT / "web" / "dist"
+    web_dist: Path = ROOT / "web"
     llm_mode: Literal["mock", "real"] = "mock"
-    llm_base_url: str = "https://api.openai.com/v1"
+    llm_base_url: str = ""
     llm_api_key: SecretStr = SecretStr("")
-    llm_model: str = "gpt-4o-mini"
+    llm_model: str = ""
     llm_timeout_seconds: float = Field(30, gt=0, le=120)
     llm_max_retries: int = Field(1, ge=0, le=1)
     top_k: int = Field(8, ge=1, le=8)
@@ -31,4 +31,10 @@ class Settings(BaseSettings):
 
     @property
     def llm_configured(self) -> bool:
-        return self.llm_mode == "real" and bool(self.llm_api_key.get_secret_value().strip())
+        return self.llm_mode == "real" and all(
+            (
+                self.llm_base_url.strip(),
+                self.llm_model.strip(),
+                self.llm_api_key.get_secret_value().strip(),
+            )
+        )

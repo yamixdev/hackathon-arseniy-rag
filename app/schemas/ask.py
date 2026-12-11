@@ -1,8 +1,8 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field
 
-CompanyId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,62}$")]
+CompanyId = Literal["mielta", "smartagro", "agrodinamika"]
 TopK = Annotated[int, Field(ge=1, le=8, strict=True)]
 Confidence = Literal["high", "medium", "low"]
 
@@ -45,6 +45,7 @@ class Answer(BaseModel):
     sources: list[Source] = Field(default_factory=list)
     question: str | None = None
     options: list[Option] | None = None
+    generation_error: str | None = None
 
 
 class AskResponse(Answer):

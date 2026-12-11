@@ -18,7 +18,7 @@ class IndexedDocument(BaseModel):
     title: str = Field(min_length=1, max_length=500)
     source_path: str
     doc_type: DocumentType = "other"
-    visibility: list[CompanyId] = Field(min_length=1)
+    visibility: list[CompanyId | Literal["shared"]] = Field(min_length=1)
     pages: int | None = Field(default=None, ge=1)
     ocr_used: bool = False
     doc_date: str | None = None

@@ -34,17 +34,17 @@ DEMO_DOCUMENTS = [
         ],
     ),
     IndexedDocument(
-        id="demo-contract-arsenal",
-        title="Демо: договор Арсенала",
-        source_path="demo-contract-arsenal",
+        id="demo-contract-mielta",
+        title="Демо: договор Миэлты",
+        source_path="demo-contract-mielta",
         doc_type="contract",
-        visibility=["arsenal"],
+        visibility=["mielta"],
         pages=3,
         chunks=[
             IndexedChunk(
                 page=3,
                 section="Срок действия",
-                text="Договор обслуживания Арсенала 2024 года действует 12 месяцев.",
+                text="Договор обслуживания Миэлты 2024 года действует 12 месяцев.",
             ),
         ],
     ),

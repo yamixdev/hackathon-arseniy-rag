@@ -46,12 +46,12 @@ def main() -> None:
         {"question": "Сравни сроки действия договоров обслуживания 2024 и 2025 года"},
     )
     assert {source["doc_id"] for source in comparison["sources"]} == {
-        "demo-contract-arsenal",
+        "demo-contract-mielta",
         "demo-contract-smartagro",
     }
 
     for question, company, status in (
-        ("Каков срок действия договора Арсенала 2024 года?", "smartagro", "no_answer"),
+        ("Каков срок действия договора Миэлты 2024 года?", "smartagro", "no_answer"),
         ("Какая погода в Тамбове завтра?", None, "no_answer"),
         ("Сколько стоит?", None, "clarification"),
     ):

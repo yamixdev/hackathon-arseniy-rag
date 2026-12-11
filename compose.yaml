@@ -11,12 +11,12 @@ services:
         fi
         exec uvicorn app.main:app --host 0.0.0.0 --port 8000
     environment:
-      DB_PATH: /app/data/${RAG_DB_FILE:-demo.db}
+      DB_PATH: /app/data/${RAG_DB_FILE:-contest-demo.db}
       RAG_DEMO: "${RAG_DEMO:-1}"
       LLM_MODE: "${LLM_MODE:-mock}"
-      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.openai.com/v1}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-}"
       LLM_API_KEY: "${LLM_API_KEY:-}"
-      LLM_MODEL: "${LLM_MODEL:-gpt-4o-mini}"
+      LLM_MODEL: "${LLM_MODEL:-}"
       LLM_TIMEOUT_SECONDS: "${LLM_TIMEOUT_SECONDS:-30}"
       LLM_MAX_RETRIES: "${LLM_MAX_RETRIES:-1}"
       ABSTAIN_THRESHOLD: "${ABSTAIN_THRESHOLD:-0.5}"

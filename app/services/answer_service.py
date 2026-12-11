@@ -16,6 +16,8 @@ logger = logging.getLogger(__name__)
 CITATION = re.compile(r"(?<!\\)\[([0-9]+)\](?![:(\[])")
 MARKDOWN = re.compile(r"([\\`*_{}\[\]<>])")
 MAX_FRAGMENT = 3600
+VAGUE_TERMS = frozenset(terms("стоить стоит стоимость цена подскажите помогите узнать"))
+COMPARISON_TERMS = frozenset(terms("сравни сравните сравнить сравнение различие отличия"))
 
 
 def source(number: int, fragment: Fragment) -> Source:
@@ -35,7 +37,11 @@ def source(number: int, fragment: Fragment) -> Source:
 
 def excerpt(text: str, limit: int) -> str:
     compact = " ".join(text.split())
-    return compact if len(compact) <= limit else compact[: limit - 1].rsplit(" ", 1)[0] + "…"
+    if len(compact) <= limit:
+        return compact
+    prefix = compact[: limit - 1]
+    boundary = prefix.rfind(" ")
+    return (prefix[:boundary] if boundary >= limit // 2 else prefix) + "…"
 
 
 def no_answer() -> Answer:
@@ -102,36 +108,34 @@ class AnswerService:
         self.knowledge = knowledge
         self.llm = llm
 
-    def answer(self, request: AskRequest) -> Answer:
-        question = " ".join(request.question.split())
-        if not question:
+    def answer(self, request: AskRequest, *, evaluation: bool = False) -> Answer:
+        question = request.question
+        normalized = " ".join(question.split())
+        if not normalized:
             raise ApiError(400, "BAD_REQUEST", "Введите вопрос.")
-        history = self._relevant_history(request, question)
-        if not history and len(terms(question)) < 3:
-            return Answer(
-                status="clarification",
-                answer_md="Уточните, что вы хотите узнать. Укажите модель, услугу или номер договора.",
-                question="По какому документу или компании нужно найти сведения?",
-                options=[Option(id=company, label=name) for company, name, _ in COMPANIES]
-                if request.company is None
-                else [
-                    Option(id="equipment", label="Оборудование"),
-                    Option(id="service", label="Обслуживание"),
-                    Option(id="contract", label="Договор"),
-                ],
-            )
-        mentioned = mentioned_companies(question)
+        history = self._relevant_history(request, normalized)
+        question_terms = set(terms(normalized))
+        if not history and question_terms <= VAGUE_TERMS:
+            return self._clarify()
+
+        mentioned = mentioned_companies(normalized)
         if request.company and mentioned - {request.company}:
             return no_answer()
+        company = request.company
+        if company is None and len(mentioned) == 1:
+            company = next(iter(mentioned))
 
-        query = " ".join((question, *history))
-        fragments = self.knowledge.search(
-            query, request.company, request.top_k or self.settings.top_k
-        )
+        query = " ".join((normalized, *history))
+        fragments = self.knowledge.search(query, company, request.top_k or self.settings.top_k)
         if not fragments and not self.knowledge.stats()["chunks"]:
             raise ApiError(
                 503, "INDEX_NOT_READY", "Загрузите индекс базы знаний или запустите демо."
             )
+        if len(mentioned) > 1:
+            fragments = [
+                fragment for fragment in fragments if fragment.company in mentioned | {"shared"}
+            ]
+
         years = set(re.findall(r"\b(?:19|20)[0-9]{2}\b", question))
         if years:
             fragments = [
@@ -149,17 +153,28 @@ class AnswerService:
         if not relevant:
             return no_answer()
 
+        private = {fragment.company for fragment in relevant} - {"shared"}
+        cross_company = (
+            bool(COMPARISON_TERMS & question_terms) or len(mentioned) > 1 or len(years) > 1
+        )
+        if company is None and len(private) > 1 and not cross_company:
+            return self._clarify(private)
+
         if not self.settings.llm_configured:
+            if self.settings.llm_mode == "real":
+                return extract(relevant, "Настройте адрес, модель и ключ провайдера.").model_copy(
+                    update={"generation_error": "LLM_CONFIG"}
+                )
             return extract(relevant, "В документах найдены следующие фрагменты.")
 
-        key = self._cache_key(question, request.company, history, fragments)
-        cached = self.knowledge.get_cached(key)
+        key = None if evaluation else self._cache_key(normalized, company, history, fragments)
+        cached = self.knowledge.get_cached(key) if key else None
         if cached is not None:
             return Answer.model_validate_json(cached)
         try:
             messages = build_messages(
                 question,
-                request.company,
+                company,
                 history,
                 [
                     {
@@ -173,18 +188,34 @@ class AnswerService:
                     for number, fragment in enumerate(fragments, 1)
                 ],
             )
-            answer = render(self.llm.generate(messages), fragments)
+            answer = render(self.llm.generate(messages, evaluation=evaluation), fragments)
         except LLMError as error:
             logger.warning("LLM fallback (%s)", type(error).__name__)
             message = "Модель недоступна. Ниже фрагменты из документов."
             if isinstance(error, LLMConfigError):
                 message = "Проверьте адрес модели и LLM_API_KEY."
-            return extract(relevant, message)
+            return extract(relevant, message).model_copy(update={"generation_error": error.code})
         try:
-            self.knowledge.cache(key, answer.model_dump_json())
+            if key:
+                self.knowledge.cache(key, answer.model_dump_json())
         except SQLiteError:
             logger.warning("Could not save an answer to the cache")
         return answer
+
+    @staticmethod
+    def _clarify(choices: set[str] | None = None) -> Answer:
+        if choices:
+            options = [Option(id=key, label=name) for key, name, _ in COMPANIES if key in choices]
+            question = "О какой компании нужно уточнить сведения?"
+        else:
+            options = []
+            question = "Что именно нужно найти? Укажите услугу, модель или номер договора."
+        return Answer(
+            status="clarification",
+            answer_md=question,
+            question=question,
+            options=options,
+        )
 
     @staticmethod
     def _relevant_history(request: AskRequest, question: str) -> list[str]:

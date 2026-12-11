@@ -1,5 +1,5 @@
 from threading import Lock
-from time import sleep
+from time import monotonic, sleep
 from typing import Literal
 
 import httpx
@@ -9,27 +9,27 @@ from app.config import Settings
 
 
 class LLMError(Exception):
-    pass
+    code = "LLM_UNAVAILABLE"
 
 
 class LLMConfigError(LLMError):
-    pass
+    code = "LLM_CONFIG"
 
 
 class LLMTimeout(LLMError):
-    pass
+    code = "LLM_TIMEOUT"
 
 
 class LLMRateLimit(LLMError):
-    pass
+    code = "LLM_RATE_LIMIT"
 
 
 class LLMUnavailable(LLMError):
-    pass
+    code = "LLM_UNAVAILABLE"
 
 
 class LLMInvalidResponse(LLMError):
-    pass
+    code = "LLM_INVALID_RESPONSE"
 
 
 class Generation(BaseModel):
@@ -47,17 +47,20 @@ class LLMClient:
         self._format_lock = Lock()
         self._json_mode = True
 
-    def generate(self, messages: list[dict[str, str]]) -> Generation:
+    def generate(self, messages: list[dict[str, str]], *, evaluation: bool = False) -> Generation:
         if not self.settings.llm_configured:
             raise LLMConfigError
-        for attempt in range(self.settings.llm_max_retries + 1):
+        retry_count = 0 if evaluation else self.settings.llm_max_retries
+        timeout = min(self.settings.llm_timeout_seconds, 25.0)
+        deadline = monotonic() + timeout if evaluation else None
+        for attempt in range(retry_count + 1):
             try:
-                generation = self._request(messages)
+                generation = self._request(messages, deadline)
             except LLMError as error:
                 self.reachable = False
                 if isinstance(error, (LLMConfigError, LLMInvalidResponse)):
                     raise
-                if attempt == self.settings.llm_max_retries:
+                if attempt == retry_count:
                     raise
                 sleep(0.3)
             else:
@@ -65,7 +68,7 @@ class LLMClient:
                 return generation
         raise AssertionError("At least one LLM attempt is required")
 
-    def _request(self, messages: list[dict[str, str]]) -> Generation:
+    def _request(self, messages: list[dict[str, str]], deadline: float | None) -> Generation:
         payload = {
             "model": self.settings.llm_model,
             "temperature": 0,
@@ -74,10 +77,10 @@ class LLMClient:
         try:
             with self._format_lock:
                 json_mode = self._json_mode
-            response = self._post(payload, json_mode)
+            response = self._post(payload, json_mode, deadline)
             if json_mode and response.status_code in {400, 422}:
                 # Some OpenAI-compatible providers only support plain chat completions.
-                response = self._post(payload, False)
+                response = self._post(payload, False, deadline)
                 if response.is_success:
                     with self._format_lock:
                         self._json_mode = False
@@ -98,7 +101,10 @@ class LLMClient:
         except (ValidationError, ValueError, KeyError, TypeError, IndexError) as error:
             raise LLMInvalidResponse from error
 
-    def _post(self, payload: dict, json_mode: bool) -> httpx.Response:
+    def _post(self, payload: dict, json_mode: bool, deadline: float | None) -> httpx.Response:
+        timeout = self.settings.llm_timeout_seconds if deadline is None else deadline - monotonic()
+        if timeout <= 0:
+            raise LLMTimeout
         if json_mode:
             payload = {**payload, "response_format": {"type": "json_object"}}
         return self.client.post(
@@ -107,4 +113,5 @@ class LLMClient:
                 "Authorization": f"Bearer {self.settings.llm_api_key.get_secret_value().strip()}"
             },
             json=payload,
+            timeout=timeout,
         )
