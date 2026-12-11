@@ -1,0 +1,54 @@
+from datetime import datetime
+from pathlib import PurePosixPath
+from typing import Annotated
+from urllib.parse import quote
+
+from fastapi import APIRouter, BackgroundTasks, File, Request, UploadFile
+from fastapi.responses import Response
+
+from app.api.errors import ApiError
+from app.services.evaluation import load_questions
+
+router = APIRouter(prefix="/api/evaluations", tags=["evaluation"])
+MAX_UPLOAD = 2 * 1024 * 1024
+
+
+@router.post("", status_code=202)
+def start(request: Request, tasks: BackgroundTasks, file: Annotated[UploadFile, File()]) -> dict:
+    extension = PurePosixPath(file.filename or "").suffix.lower()
+    if extension not in {".jsonl", ".xlsx"}:
+        raise ApiError(400, "INVALID_EVALUATION_FILE", "Загрузите файл JSONL или XLSX.")
+    raw = file.file.read(MAX_UPLOAD + 1)
+    if not raw or len(raw) > MAX_UPLOAD:
+        raise ApiError(
+            400, "INVALID_EVALUATION_FILE", "Файл должен быть ненулевым и не больше 2 МиБ."
+        )
+    evaluations = request.app.state.evaluations
+    job = evaluations.start(load_questions(raw, extension))
+    tasks.add_task(evaluations.run, job["id"])
+    return job
+
+
+@router.get("/{run_id}")
+def status(run_id: str, request: Request) -> dict:
+    return request.app.state.evaluations.status(run_id)
+
+
+@router.post("/{run_id}/repeat", status_code=202)
+def repeat(run_id: str, request: Request, tasks: BackgroundTasks) -> dict:
+    evaluations = request.app.state.evaluations
+    job = evaluations.repeat(run_id)
+    tasks.add_task(evaluations.run, job["id"])
+    return job
+
+
+@router.get("/{run_id}/results")
+def download(run_id: str, request: Request) -> Response:
+    content = request.app.state.evaluations.export(run_id)
+    time = datetime.now().strftime("%Y%m%d-%H%M%S")
+    filename = quote(f"results_Арсенал-RAG_{time}_{run_id[:6]}.jsonl", safe="")
+    return Response(
+        content,
+        media_type="application/x-ndjson",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{filename}"},
+    )

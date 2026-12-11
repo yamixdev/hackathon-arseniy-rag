@@ -8,8 +8,7 @@
 !scripts/
 !scripts/**
 !web/
-!web/dist/
-!web/dist/**
+!web/**
 **/__pycache__/
 **/*.pyc
 **/.env*

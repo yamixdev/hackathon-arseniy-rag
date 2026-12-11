@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Арсенал RAG</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#content">К содержанию</a>
+  <header class="header">
+    <div class="shell header-inner">
+      <a class="brand" href="#chat">Арсенал <span>RAG</span></a>
+      <nav aria-label="Разделы">
+        <a href="#chat" aria-current="page">Чат</a>
+        <a href="#evaluation">Автопроверка</a>
+      </nav>
+      <p class="service-status" id="service-status" role="status">Подключение…</p>
+    </div>
+  </header>
+
+  <main class="shell" id="content">
+    <section id="chat" aria-labelledby="chat-title">
+      <div class="intro">
+        <div>
+          <h1 id="chat-title">Корпоративная база знаний</h1>
+          <p>Задайте вопрос о документах и проверьте ответ по источникам.</p>
+        </div>
+        <div class="scope">
+          <label for="company">Компания</label>
+          <select id="company">
+            <option value="">Все компании</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="chat-layout">
+        <div class="card chat-card">
+          <div class="messages" id="messages" role="log" aria-label="Переписка">
+            <div class="empty" id="chat-empty">
+              <strong>С чего начнём?</strong>
+              <p>Можно спросить про инструкцию, тариф или конкретный договор.</p>
+            </div>
+          </div>
+          <form id="chat-form" class="composer">
+            <label for="question">Вопрос</label>
+            <textarea id="question" name="question" rows="3" maxlength="2000"
+              placeholder="Например, как настроить датчик уровня топлива?" required></textarea>
+            <div class="actions">
+              <p class="feedback" id="chat-status" role="status"></p>
+              <button type="submit" id="send">Отправить</button>
+            </div>
+          </form>
+        </div>
+        <aside class="card examples" aria-labelledby="example-title">
+          <h2 id="example-title">Примеры вопросов</h2>
+          <button type="button" class="example">Какие тарифы на абонентское обслуживание?</button>
+          <button type="button" class="example">Как настроить датчик уровня топлива?</button>
+          <button type="button" class="example">Каков срок действия договора СмартАгро 2025 года?</button>
+          <p>Ответ содержит номера ссылок. Нажмите номер, чтобы открыть соответствующий фрагмент.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section id="evaluation" aria-labelledby="evaluation-title" hidden>
+      <div class="intro">
+        <div>
+          <h1 id="evaluation-title">Автопроверка</h1>
+          <p>Загрузите проверочный набор и скачайте ответы для жюри.</p>
+        </div>
+      </div>
+      <div class="card batch-card">
+        <form id="evaluation-form">
+          <label for="evaluation-file">Файл вопросов</label>
+          <input id="evaluation-file" name="file" type="file" accept=".jsonl,.xlsx" required>
+          <p class="hint">JSONL или XLSX, до 2 МиБ и 100 вопросов.</p>
+          <button id="evaluation-start" type="submit">Начать прогон</button>
+        </form>
+        <div id="evaluation-progress" class="batch-progress" hidden>
+          <label for="progress-bar">Ход прогона</label>
+          <progress id="progress-bar" value="0" max="1"></progress>
+          <p class="feedback" id="progress-text" role="status"></p>
+          <div class="batch-actions">
+            <a class="button" id="evaluation-download" hidden download>Скачать результаты</a>
+            <button type="button" id="evaluation-repeat" class="secondary" hidden>Повторить прогон</button>
+          </div>
+        </div>
+        <p id="evaluation-error" class="error" role="alert"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell footer">
+    <a href="/docs">Документация API</a>
+  </footer>
+</body>
+</html>

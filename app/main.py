@@ -11,12 +11,14 @@ from app.ai.llm import LLMClient
 from app.api.documents import ReindexTask
 from app.api.documents import router as documents_router
 from app.api.errors import ApiError, error_response, handle_api_error, handle_validation
+from app.api.evaluations import router as evaluations_router
 from app.api.routes import router
 from app.config import VERSION, Settings
 from app.db.database import Database
 from app.db.documents import Documents
 from app.db.knowledge import Knowledge
 from app.services.answer_service import AnswerService
+from app.services.evaluation import Evaluations
 
 
 def create_app(
@@ -35,11 +37,13 @@ def create_app(
             app.state.reindex = ReindexTask()
             app.state.llm = LLMClient(settings, client)
             app.state.answers = AnswerService(settings, app.state.knowledge, app.state.llm)
+            app.state.evaluations = Evaluations(app.state.answers)
             yield
 
     app = FastAPI(title="Арсенал RAG", version=VERSION, lifespan=lifespan)
     app.include_router(router)
     app.include_router(documents_router)
+    app.include_router(evaluations_router)
     app.add_exception_handler(ApiError, handle_api_error)
     app.add_exception_handler(RequestValidationError, handle_validation)
 
