@@ -4,11 +4,14 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app.ai.llm import Generation, LLMInvalidResponse
 from app.config import Settings
 from app.db.database import Database
 from app.db.demo import DEMO_DOCUMENTS
 from app.db.documents import Documents
+from app.db.knowledge import Fragment
 from app.main import create_app
+from app.services.answer_service import render
 
 QUESTION = "Какие тарифы на абонентское обслуживание?"
 
@@ -166,6 +169,9 @@ def test_failed_generation_degrades_to_grounded_excerpt(settings, failure, monke
         assert response.json()["confidence"] == "low"
         assert "550 рублей" in response.json()["answer_md"]
         assert "Подставной" not in response.text
+        if failure == "invalid_citation":
+            assert response.json()["generation_error"] == "LLM_INVALID_RESPONSE"
+            assert "некорректный формат ответа или ссылки" in response.json()["answer_md"]
         assert "local-test-key" not in response.text
         assert "local-test-key" not in caplog.text
         assert len(calls) == (2 if failure in {"timeout", "rate_limit"} else 1)
@@ -213,3 +219,62 @@ def test_numeric_placeholder_outside_candidate_list_is_rejected(settings):
         assert response.status_code == 200
         assert response.json()["confidence"] == "low"
         assert "Неподтверждённое" not in response.json()["answer_md"]
+
+
+def citation_fragments():
+    """Provide three distinct stored sources for citation validation."""
+    return [
+        Fragment(
+            chunk_id=number,
+            doc_id=f"document-{number}",
+            doc_title=f"Документ {number}",
+            company="shared",
+            doc_type="other",
+            page=number,
+            section=None,
+            text="Напряжение питания от 8 до 55 В.",
+            score=1.0,
+            coverage=1.0,
+        )
+        for number in range(1, 4)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "used", "expected_text", "source_order"),
+    [
+        ("Питание 8–55 В [1][2].", [1, 2], "Питание 8–55 В [1][2].", [1, 2]),
+        ("Питание 8–55 В [2][1].", [2, 1], "Питание 8–55 В [1][2].", [2, 1]),
+        ("Питание 8–55 В [1][2][3].", [1, 2, 3], "Питание 8–55 В [1][2][3].", [1, 2, 3]),
+        ("Питание [2][1]. Защита [2].", [1, 2], "Питание [1][2]. Защита [1].", [2, 1]),
+    ],
+)
+def test_adjacent_citations_keep_all_sources(text, used, expected_text, source_order):
+    """Accept real provider output without losing citations in adjacent groups."""
+    answer = render(
+        Generation(answer=text, used=used, confidence="high", missing=False), citation_fragments()
+    )
+    assert answer.answer_md == expected_text
+    assert [s.doc_id for s in answer.sources] == [f"document-{n}" for n in source_order]
+
+
+@pytest.mark.parametrize(
+    ("text", "used"),
+    [
+        ("Питание [1][999].", [1]),
+        ("Питание [1][2].", [2]),
+        ("Питание [1](https://example.test).", [1]),
+        ("Питание [1][external].", [1]),
+        ("Питание [1][2](https://example.test).", [1, 2]),
+        ("Питание [1][2][external].", [1, 2]),
+        ("Питание [1]: https://example.test", [1]),
+        (r"Питание \[1].", [1]),
+    ],
+)
+def test_adjacent_citations_do_not_bypass_source_validation(text, used):
+    """Keep rejecting fake sources, mismatched IDs and Markdown link labels."""
+    with pytest.raises(LLMInvalidResponse):
+        render(
+            Generation(answer=text, used=used, confidence="high", missing=False),
+            citation_fragments(),
+        )

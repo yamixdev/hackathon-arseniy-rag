@@ -13,7 +13,8 @@ from app.db.knowledge import COMPANIES, FOLLOW_UP, Fragment, Knowledge, terms
 from app.schemas.ask import Answer, AskRequest, Option, Source
 
 logger = logging.getLogger(__name__)
-CITATION = re.compile(r"(?<!\\)\[([0-9]+)\](?![:(\[])")
+# Keep every adjacent numeric citation, while excluding Markdown links and definitions.
+CITATION = re.compile(r"(?<!\\)\[([0-9]+)\](?!(?:\[[0-9]+\])*(?:[:(]|\[(?![0-9]+\])))")
 MARKDOWN = re.compile(r"([\\`*_{}\[\]<>])")
 MAX_FRAGMENT = 3600
 VAGUE_TERMS = frozenset(terms("стоить стоит стоимость цена подскажите помогите узнать"))
@@ -194,6 +195,11 @@ class AnswerService:
             message = "Модель недоступна. Ниже фрагменты из документов."
             if isinstance(error, LLMConfigError):
                 message = "Проверьте адрес модели и LLM_API_KEY."
+            elif isinstance(error, LLMInvalidResponse):
+                message = (
+                    "Модель вернула некорректный формат ответа или ссылки. "
+                    "Ниже фрагменты из документов."
+                )
             return extract(relevant, message).model_copy(update={"generation_error": error.code})
         try:
             if key:
