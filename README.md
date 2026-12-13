@@ -61,7 +61,6 @@ LLM_API_KEY=
 [демо-вопросы](examples/demo-questions.jsonl).
 
 [Swagger](http://127.0.0.1:8000/docs) доступен после запуска.
-[Презентация](presentation/index.html) открывается в браузере.
 
 ## Проверки
 
