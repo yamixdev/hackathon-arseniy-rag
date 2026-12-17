@@ -1,7 +1,12 @@
+"""SQLite document lifecycle and publication adapter."""
+
 import json
 import sqlite3
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import PurePosixPath
 
+from app.application.documents import Publication, publish_batch
 from app.infrastructure.index_models import IndexedChunk, IndexedDocument
 from app.infrastructure.persistence.sqlite.catalog import Catalog
 from app.infrastructure.persistence.sqlite.revisions import key, publish
@@ -120,41 +125,60 @@ class Documents(Catalog):
         source_root: str | None = None,
         corpus_id: str = "default",
     ) -> int:
-        active = {key(doc.id, corpus_id) for doc in documents}
-        if len(active) != len(documents):
-            raise ValueError("Duplicate document ID in batch")
-        with self.db.transaction() as db:
-            if (
-                if_empty
-                and db.execute(
-                    "SELECT 1 FROM documents WHERE corpus_id=? LIMIT 1", (corpus_id,)
-                ).fetchone()
-            ):
-                return 0
-            for doc in documents:
-                document = key(doc.id, corpus_id)
-                self._upsert(db, document, corpus_id, doc)
-                publish(db, document, doc)
-                if source_root is not None:
-                    db.execute(
-                        """INSERT INTO corpus_documents (doc_id,source_root) VALUES (?,?)
-                        ON CONFLICT(doc_id) DO UPDATE SET source_root=excluded.source_root""",
-                        (document, source_root),
-                    )
-            if source_root is not None:
-                rows = db.execute(
-                    """SELECT doc_id FROM corpus_documents JOIN documents ON documents.id=doc_id
+        @contextmanager
+        def unit() -> Generator[Publication[IndexedDocument]]:
+            with self.db.transaction() as db:
+                yield SQLitePublication(db, corpus_id, source_root)
+
+        return publish_batch(
+            documents, unit, corpus_id=corpus_id, if_empty=if_empty, mirror=source_root is not None
+        )
+
+    def rebuild_search(self) -> None:
+        with self.db.connect() as db:
+            db.execute("INSERT INTO chunks_fts (chunks_fts) VALUES ('rebuild')")
+
+
+class SQLitePublication:
+    """All writes on the same connection. No I/O outside the database."""
+
+    def __init__(self, db: sqlite3.Connection, corpus_id: str, source_root: str | None):
+        self.db = db
+        self.corpus_id = corpus_id
+        self.source_root = source_root
+
+    def populated(self) -> bool:
+        return bool(
+            self.db.execute(
+                "SELECT 1 FROM documents WHERE corpus_id=? LIMIT 1", (self.corpus_id,)
+            ).fetchone()
+        )
+
+    def upsert(self, document: IndexedDocument) -> None:
+        identity = key(document.id, self.corpus_id)
+        self._upsert(self.db, identity, self.corpus_id, document)
+        publish(self.db, identity, document)
+        if self.source_root is not None:
+            self.db.execute(
+                """INSERT INTO corpus_documents (doc_id,source_root) VALUES (?,?)
+            ON CONFLICT(doc_id) DO UPDATE SET source_root=excluded.source_root""",
+                (identity, self.source_root),
+            )
+        else:
+            self.db.execute("DELETE FROM corpus_documents WHERE doc_id=?", (identity,))
+
+    def retire_missing(self, active: set[str]) -> None:
+        rows = self.db.execute(
+            """SELECT doc_id,logical_id FROM corpus_documents JOIN documents ON documents.id=doc_id
                 WHERE corpus_id=? AND source_root=? AND deleted=0""",
-                    (corpus_id, source_root),
-                ).fetchall()
-                for row in rows:
-                    if row[0] not in active:
-                        db.execute("UPDATE documents SET deleted=1 WHERE id=?", (row[0],))
-                        db.execute(
-                            "INSERT INTO document_events(doc_id,action) VALUES(?,'missing')",
-                            (row[0],),
-                        )
-        return len(documents)
+            (self.corpus_id, self.source_root),
+        ).fetchall()
+        for row in rows:
+            if row["logical_id"] not in active:
+                self.db.execute("UPDATE documents SET deleted=1 WHERE id=?", (row[0],))
+                self.db.execute(
+                    "INSERT INTO document_events(doc_id,action) VALUES(?,'missing')", (row[0],)
+                )
 
     @staticmethod
     def _upsert(
@@ -185,7 +209,3 @@ class Documents(Catalog):
                 doc.content_hash,
             ),
         )
-
-    def rebuild_search(self) -> None:
-        with self.db.connect() as db:
-            db.execute("INSERT INTO chunks_fts (chunks_fts) VALUES ('rebuild')")

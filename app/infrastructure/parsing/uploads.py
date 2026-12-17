@@ -17,31 +17,36 @@ HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$")
 def text_chunks(text: str, page: int | None = None) -> list[IndexedChunk]:
     chunks = []
 
-    def append_section(lines: list[str], title: str | None) -> None:
-        words = " ".join(lines).split() or (title.split() if title else [])
+    def append_section(lines: list[tuple[int, str]], title: str | None, heading_line: int) -> None:
+        words = [(n, word) for n, line in lines for word in line.split()]
+        if not words and title:
+            words = [(heading_line, word) for word in title.split()]
         for start in range(0, len(words), 250):
+            span = words[start : start + 280]
             chunks.append(
                 IndexedChunk(
-                    text=" ".join(words[start : start + 280]),
+                    text=" ".join(word for _, word in span),
                     section=title,
                     page=page,
-                    locator=f"words:{start}-{min(start + 280, len(words))}",
+                    locator=f"lines:{span[0][0]}-{span[-1][0]}",
                 )
             )
             if start + 280 >= len(words):
                 break
 
     section = None
+    heading_line = 1
     lines = []
-    for line in text.splitlines():
+    for number, line in enumerate(text.splitlines(), 1):
         heading = HEADING.match(line)
         if heading:
-            append_section(lines, section)
+            append_section(lines, section, heading_line)
             section = heading[1][:500]
+            heading_line = number
             lines = []
         else:
-            lines.append(line)
-    append_section(lines, section)
+            lines.append((number, line))
+    append_section(lines, section, heading_line)
     return chunks
 
 

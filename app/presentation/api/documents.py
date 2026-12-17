@@ -3,13 +3,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, Query, Request, UploadFile
 
+from app.application.documents import MAX_FILE_SIZE
 from app.domain.access import parse_visibility
 from app.domain.documents import DocumentType
 from app.presentation.errors import ApiError
 from app.presentation.schemas.ask import CompanyId, CorpusId
 
 router = APIRouter(prefix="/api", tags=["documents"])
-MAX_FILE_SIZE = 10 * 1024 * 1024
 
 
 @router.get("/documents")
@@ -44,24 +44,11 @@ def upload_document(
     visibility: Annotated[str, Form(max_length=250)] = "shared",
 ) -> dict:
     filename = PurePosixPath((file.filename or "").replace("\\", "/")).name
-    extension = PurePosixPath(filename).suffix.lower()
-    if extension not in {".md", ".txt", ".pdf"} or len(filename) > 250:
-        raise ApiError(400, "BAD_REQUEST", "Загрузите PDF с текстовым слоем, Markdown или TXT.")
     try:
         company_ids = parse_visibility(visibility)
     except ValueError as exc:
         raise ApiError(400, "BAD_REQUEST", "Проверьте список компаний в поле visibility.") from exc
     raw = file.file.read(MAX_FILE_SIZE + 1)
-    if not raw or len(raw) > MAX_FILE_SIZE:
-        raise ApiError(400, "BAD_REQUEST", "Размер файла должен быть от 1 байта до 10 МиБ.")
-    text = None
-    if extension != ".pdf":
-        try:
-            text = raw.decode("utf-8-sig")
-        except UnicodeDecodeError as error:
-            raise ApiError(400, "BAD_REQUEST", "Текстовый файл должен быть в UTF-8.") from error
-        if not text.strip():
-            raise ApiError(400, "BAD_REQUEST", "Файл не содержит текста.")
     jobs = request.app.state.jobs
     doc_id = jobs.upload(filename, raw, company_ids, corpus_id)
     tasks.add_task(jobs.run, doc_id)

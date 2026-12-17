@@ -6,7 +6,10 @@ from time import monotonic
 from typing import Protocol
 from uuid import uuid4
 
+from app.application.documents import validate_upload
 from app.application.errors import ApplicationError
+from app.domain.access import visibility as normalize_visibility
+from app.domain.documents import corpus
 
 
 class ReindexBusy(ApplicationError):
@@ -57,6 +60,9 @@ class Jobs:
         self.event = event
 
     def upload(self, filename: str, raw: bytes, visibility: list[str], corpus_id: str) -> str:
+        validate_upload(filename, raw)
+        corpus(corpus_id)
+        visibility = normalize_visibility(visibility)
         digest = self.save(raw)
         doc_id = uuid4().hex
         self.documents.queue_upload(doc_id, filename, visibility, corpus_id, digest)
