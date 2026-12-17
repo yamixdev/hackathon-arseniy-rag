@@ -6,7 +6,7 @@ from pathlib import Path
 
 from app.db.database import Database
 from app.db.documents import Documents
-from app.domain.access import parse_visibility as parse_visibility
+from app.domain.access import parse_visibility
 from app.parsing.converter import ConversionOptions, CorpusConverter
 from app.parsing.index_export import export_documents
 from app.parsing.inventory import build_manifest, write_json

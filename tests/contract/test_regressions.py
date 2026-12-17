@@ -97,3 +97,16 @@ def test_shared_is_exclusive_in_index_schema():
     """Use the same visibility rule for prepared JSON and live uploads."""
     with pytest.raises(ValidationError):
         doc("one", "Тариф", ["shared", "mielta"])
+
+
+def test_comparison_does_not_depend_on_company_order(chat):
+    """Reordering the same set of companies must not change the answer status."""
+    client, docs, _ = chat
+    choices = ["agrodinamika", "mielta"]
+    statuses = []
+    for order in [choices, choices[::-1]]:
+        docs.import_documents([doc("one", "Тарифы Миэлта и СмартАгро", order)], if_empty=False)
+        response = client.post("/api/ask", json={"question": "Сравни тарифы Миэлта и СмартАгро"})
+        assert response.status_code == 200
+        statuses.append(response.json()["status"])
+    assert statuses[0] == statuses[1]

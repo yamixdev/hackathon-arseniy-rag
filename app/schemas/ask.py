@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from app.domain.access import CompanyId as CompanyId
+from app.domain.access import CompanyId
 
 TopK = Annotated[int, Field(ge=1, le=8, strict=True)]
 Confidence = Literal["high", "medium", "low"]

@@ -103,6 +103,8 @@ class Fragment:
     text: str
     score: float
     coverage: float
+    visibility: tuple[str, ...] = ()
+    owner: str | None = None
 
 
 class Knowledge:
@@ -176,17 +178,14 @@ class Knowledge:
                     chunk_id=row["id"],
                     doc_id=row["doc_id"],
                     doc_title=row["title"],
-                    company=(
-                        "shared"
-                        if "shared" in visibility
-                        else company or next(value for value in visibility if value in COMPANY_IDS)
-                    ),
+                    company=("shared" if "shared" in visibility else company or min(visibility)),
                     doc_type=row["doc_type"],
                     page=row["page"],
                     section=row["section"],
                     text=row["text"],
                     score=row["score"],
                     coverage=len(matched) / len(query_terms),
+                    visibility=tuple(sorted(visibility)),
                 )
             )
             if len(fragments) == k:

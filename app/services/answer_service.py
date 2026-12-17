@@ -135,7 +135,9 @@ class AnswerService:
             )
         if len(mentioned) > 1:
             fragments = [
-                fragment for fragment in fragments if fragment.company in mentioned | {"shared"}
+                fragment
+                for fragment in fragments
+                if set(fragment.visibility).intersection(mentioned | {"shared"})
             ]
 
         years = set(re.findall(r"\b(?:19|20)[0-9]{2}\b", question))
@@ -155,7 +157,9 @@ class AnswerService:
         if not relevant:
             return no_answer()
 
-        private = {fragment.company for fragment in relevant} - {"shared"}
+        private = {name for fragment in relevant for name in fragment.visibility} - {"shared"}
+        if company:
+            private.intersection_update({company})
         cross_company = (
             bool(COMPARISON_TERMS & question_terms) or len(mentioned) > 1 or len(years) > 1
         )
