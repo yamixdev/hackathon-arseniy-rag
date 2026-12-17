@@ -2,7 +2,7 @@ import hashlib
 import json
 import logging
 import re
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from sqlite3 import Error as SQLiteError
 
 from app.ai.llm import Generation, LLMClient, LLMConfigError, LLMError, LLMInvalidResponse
@@ -11,7 +11,7 @@ from app.api.errors import ApiError
 from app.config import Settings
 from app.db.knowledge import FOLLOW_UP, Fragment, Knowledge, terms
 from app.domain.access import COMPANIES
-from app.domain.evidence import matches_version
+from app.domain.evidence import focus, matches_version
 from app.schemas.ask import Answer, AskRequest, Option, Source
 
 logger = logging.getLogger(__name__)
@@ -151,7 +151,7 @@ class AnswerService:
                 )
             ]
         relevant = [
-            fragment
+            replace(fragment, text=focus(fragment.text, question))
             for fragment in fragments
             if fragment.coverage >= self.settings.abstain_threshold
             and matches_version(

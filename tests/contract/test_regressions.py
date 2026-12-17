@@ -144,3 +144,12 @@ def test_exact_version(chat):
         client.post("/api/ask", json={"question": "Wialon IPS 2.1"}).json()["status"] == "no_answer"
     )
     assert not calls
+
+
+def test_long_evidence(chat):
+    """Match and excerpt must identify the same passage."""
+    client, docs, calls = chat
+    docs.import_documents([doc("long", "строка " * 600 + "альбатрос")], if_empty=False)
+    answer = client.post("/api/ask", json={"question": "альбатрос"}).json()
+    assert "альбатрос" in calls[0]["fragments"][0]["text"]
+    assert "альбатрос" in answer["sources"][0]["snippet"]
