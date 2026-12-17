@@ -90,7 +90,7 @@ class AnswerQuestion:
         hits = await asyncio.to_thread(
             self.search.search, query, company, 50, scope=scope, as_of=request.as_of
         )
-        if not hits and not (await asyncio.to_thread(self.search.stats))["chunks"]:
+        if not hits and not (await asyncio.to_thread(self.search.stats, scope.corpus_id))["chunks"]:
             raise IndexNotReady("Загрузите индекс базы знаний или запустите демо.")
         years = set(re.findall(r"\b(?:19|20)[0-9]{2}\b", question))
         evidence = build_evidence(

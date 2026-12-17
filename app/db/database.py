@@ -21,8 +21,23 @@ class Database:
         finally:
             connection.close()
 
+    @contextmanager
+    def transaction(self) -> Generator[sqlite3.Connection]:
+        """One unit of work. Commit only when the entire write succeeds."""
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            yield db
+
     def initialize(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as connection:
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            if version not in (0, 2) or (
+                not version
+                and connection.execute("SELECT 1 FROM sqlite_master WHERE type='table'").fetchone()
+            ):
+                raise RuntimeError(
+                    "Unsupported database schema. Set DB_PATH to a new file and import the corpus."
+                )
             connection.execute("PRAGMA journal_mode = WAL")
             connection.executescript("BEGIN;\n" + SCHEMA.read_text(encoding="utf-8") + "\nCOMMIT;")

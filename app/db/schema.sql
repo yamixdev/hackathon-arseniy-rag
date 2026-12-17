@@ -1,5 +1,9 @@
 CREATE TABLE IF NOT EXISTS documents (
     id TEXT PRIMARY KEY,
+    logical_id TEXT NOT NULL,
+    corpus_id TEXT NOT NULL,
+    deleted INTEGER NOT NULL DEFAULT 0,
+    owner TEXT,
     title TEXT NOT NULL,
     source_path TEXT NOT NULL,
     doc_type TEXT NOT NULL,
@@ -12,7 +16,8 @@ CREATE TABLE IF NOT EXISTS documents (
     ocr_used INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'indexed',
     content_hash TEXT,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(corpus_id,logical_id)
 );
 
 CREATE TABLE IF NOT EXISTS corpus_documents (
@@ -20,7 +25,29 @@ CREATE TABLE IF NOT EXISTS corpus_documents (
     source_root TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS revisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    doc_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    doc_type TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    valid_from TEXT NOT NULL,
+    valid_to TEXT,
+    content_hash TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK (valid_to IS NULL OR valid_from < valid_to)
+);
+CREATE INDEX IF NOT EXISTS idx_effective ON revisions(doc_id, valid_from DESC,id DESC);
+
+CREATE TABLE IF NOT EXISTS document_events (
+    doc_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS chunks (
+    revision INTEGER NOT NULL REFERENCES revisions(id) ON DELETE CASCADE,
+    locator TEXT,
     id INTEGER PRIMARY KEY,
     doc_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
     ord INTEGER NOT NULL,
@@ -30,7 +57,7 @@ CREATE TABLE IF NOT EXISTS chunks (
     tokens TEXT NOT NULL,
     section_tokens TEXT NOT NULL DEFAULT '',
     token_count INTEGER,
-    UNIQUE (doc_id, ord)
+    UNIQUE (revision, ord)
 );
 CREATE INDEX IF NOT EXISTS idx_chunks_doc ON chunks(doc_id);
 
@@ -57,3 +84,5 @@ CREATE TABLE IF NOT EXISTS answers (
     payload TEXT NOT NULL,
     ts TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+PRAGMA user_version=2;

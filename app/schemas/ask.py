@@ -13,7 +13,16 @@ class HistoryMessage(BaseModel):
     content: str = Field(max_length=2000)
 
 
+from datetime import date
+
+from app.domain.documents import CORPUS_PATTERN
+
+CorpusId = Annotated[str, Field(pattern=CORPUS_PATTERN)]
+
+
 class AskRequest(BaseModel):
+    corpus_id: CorpusId = "default"
+    as_of: date | None = None
     question: str = Field(min_length=1, max_length=2000)
     company: CompanyId | None = None
     top_k: TopK | None = None
@@ -31,6 +40,9 @@ class Source(BaseModel):
     section: str | None
     snippet: str
     score: float
+    revision: str = ""
+    locator: str | None = None
+    owner: str | None = None
 
 
 class Option(BaseModel):

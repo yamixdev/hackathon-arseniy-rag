@@ -18,7 +18,7 @@ except PackageNotFoundError:
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    db_path: Path = Path("data/kb.db")
+    db_path: Path = Path("data/knowledge-v2.db")
     web_dist: Path = ROOT / "web"
     llm_mode: Literal["mock", "real"] = "mock"
     llm_base_url: str = ""

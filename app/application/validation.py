@@ -24,6 +24,9 @@ def source(number: int, fragment: Fragment) -> Source:
         section=fragment.section,
         snippet=excerpt(fragment.text, 300),
         score=fragment.score,
+        revision=fragment.revision,
+        locator=fragment.locator,
+        owner=fragment.owner,
     )
 
 

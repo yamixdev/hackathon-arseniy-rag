@@ -53,6 +53,9 @@ class Source:
     section: str | None
     snippet: str
     score: float
+    revision: str = ""
+    locator: str | None = None
+    owner: str | None = None
 
 
 @dataclass(frozen=True)

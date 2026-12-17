@@ -13,7 +13,7 @@ from pypdf.errors import PyPdfError
 from app.db.documents import Documents, text_chunks
 from app.domain.access import parse_visibility
 from app.presentation.errors import ApiError
-from app.schemas.ask import CompanyId
+from app.schemas.ask import CompanyId, CorpusId
 from app.schemas.documents import DocumentType
 
 router = APIRouter(prefix="/api", tags=["documents"])
@@ -84,18 +84,21 @@ def _index_upload(documents: Documents, doc_id: str, text: str | None, raw: byte
 @router.get("/documents")
 def list_documents(
     request: Request,
+    corpus_id: CorpusId = "default",
     company: CompanyId | None = None,
     doc_type: DocumentType | None = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0, le=1_000_000_000)] = 0,
 ) -> dict:
-    return request.app.state.documents.list_documents(company, doc_type, q, limit, offset)
+    return request.app.state.documents.list_documents(
+        company, doc_type, q, limit, offset, corpus_id
+    )
 
 
 @router.get("/documents/{doc_id}")
-def get_document(doc_id: str, request: Request) -> dict:
-    result = request.app.state.documents.get(doc_id)
+def get_document(doc_id: str, request: Request, corpus_id: CorpusId = "default") -> dict:
+    result = request.app.state.documents.get(doc_id, corpus_id)
     if result is None:
         raise ApiError(404, "NOT_FOUND", "Документ не найден.")
     return result
@@ -135,8 +138,8 @@ def upload_document(
 
 
 @router.delete("/documents/{doc_id}", status_code=204)
-def delete_document(doc_id: str, request: Request) -> None:
-    if not request.app.state.documents.delete(doc_id):
+def delete_document(doc_id: str, request: Request, corpus_id: CorpusId = "default") -> None:
+    if not request.app.state.documents.delete(doc_id, corpus_id):
         raise ApiError(404, "NOT_FOUND", "Документ не найден.")
 
 
@@ -151,3 +154,10 @@ def reindex(request: Request, tasks: BackgroundTasks) -> dict:
 @router.get("/reindex/{task_id}")
 def reindex_status(task_id: str, request: Request) -> dict:
     return request.app.state.reindex.get(task_id)
+
+
+@router.post("/documents/{doc_id}/restore", status_code=204)
+def restore(doc_id: str, request: Request, corpus_id: CorpusId = "default") -> None:
+    """Restore a soft-deleted document without re-indexing it."""
+    if not request.app.state.documents.restore(doc_id, corpus_id):
+        raise ApiError(404, "NOT_FOUND", "Удалённый документ не найден.")

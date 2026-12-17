@@ -4,6 +4,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal
 
+from app.domain.documents import corpus
+
 type CompanyId = Literal["mielta", "smartagro", "agrodinamika"]
 type VisibilityId = CompanyId | Literal["shared"]
 
@@ -37,6 +39,11 @@ class SearchScope:
     corpus_id: str = "default"
     allowed: frozenset[str] = COMPANY_IDS
     include_shared: bool = True
+
+    def __post_init__(self) -> None:
+        corpus(self.corpus_id)
+        if not self.allowed <= COMPANY_IDS:
+            raise ValueError("Unknown company")
 
     def narrow(self, company: str | None) -> "SearchScope":
         """A filter can only remove permissions."""

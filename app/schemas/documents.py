@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -9,6 +10,7 @@ DocumentType = Literal["manual", "regulation", "contract", "act", "protocol", "o
 
 
 class IndexedChunk(BaseModel):
+    locator: str | None = None
     text: str = Field(min_length=1, max_length=25_000)
     section: str | None = Field(default=None, max_length=500)
     page: int | None = Field(default=None, ge=1)
@@ -18,6 +20,10 @@ class IndexedDocument(BaseModel):
     id: str = Field(min_length=1, max_length=200)
     title: str = Field(min_length=1, max_length=500)
     source_path: str
+    owner: CompanyId | None = None
+    valid_from: date | None = None
+    valid_to: date | None = None
+    content_hash: str | None = None
     doc_type: DocumentType = "other"
     visibility: list[CompanyId | Literal["shared"]] = Field(min_length=1)
     pages: int | None = Field(default=None, ge=1)

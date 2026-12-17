@@ -1,4 +1,5 @@
 from dataclasses import asdict
+from datetime import date
 from time import perf_counter
 from typing import Annotated
 from uuid import uuid4
@@ -7,8 +8,9 @@ from fastapi import APIRouter, Query, Request
 
 from app.application.models import AskCommand, History
 from app.application.validation import source
+from app.domain.access import SearchScope
 from app.presentation.errors import ApiError
-from app.schemas.ask import AskRequest, AskResponse, CompanyId, Source
+from app.schemas.ask import AskRequest, AskResponse, CompanyId, CorpusId, Source
 from app.schemas.search import SearchResponse
 
 router = APIRouter(prefix="/api")
@@ -33,8 +35,8 @@ def health(request: Request) -> dict:
 
 
 @router.get("/companies")
-def companies(request: Request) -> dict:
-    return {"companies": request.app.state.knowledge.companies()}
+def companies(request: Request, corpus_id: CorpusId = "default") -> dict:
+    return {"companies": request.app.state.knowledge.companies(corpus_id)}
 
 
 @router.post("/ask", response_model=AskResponse)
@@ -46,6 +48,8 @@ async def ask(payload: AskRequest, request: Request) -> AskResponse:
             payload.company,
             payload.top_k,
             [History(i.role, i.content) for i in payload.history],
+            SearchScope(payload.corpus_id),
+            payload.as_of,
         )
     )
     return AskResponse(
@@ -59,14 +63,16 @@ async def ask(payload: AskRequest, request: Request) -> AskResponse:
 def search(
     request: Request,
     q: Annotated[str, Query(min_length=1, max_length=2000)],
+    corpus_id: CorpusId = "default",
+    as_of: date | None = None,
     company: CompanyId | None = None,
     top_k: Annotated[int, Query(ge=1, le=8)] = 8,
 ) -> SearchResponse:
     if not q.strip():
         raise ApiError(400, "BAD_REQUEST", "Введите запрос для поиска.")
     knowledge = request.app.state.knowledge
-    fragments = knowledge.search(q, company, top_k)
-    if not fragments and not knowledge.stats()["chunks"]:
+    fragments = knowledge.search(q, company, top_k, scope=SearchScope(corpus_id), as_of=as_of)
+    if not fragments and not knowledge.stats(corpus_id)["chunks"]:
         raise ApiError(503, "INDEX_NOT_READY", "Загрузите индекс базы знаний или запустите демо.")
     return SearchResponse(
         items=[Source(**asdict(source(number, row))) for number, row in enumerate(fragments, 1)]

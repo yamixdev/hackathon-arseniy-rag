@@ -6,7 +6,7 @@ services:
         INSTALL_PARSING: "${RAG_DOCUMENTS_DIR:+1}"
     init: true
     environment:
-      DB_PATH: /app/data/${RAG_DB_FILE:-contest-demo.db}
+      DB_PATH: /app/data/${RAG_DB_FILE:-contest-demo-v2.db}
       RAG_DEMO: "${RAG_DEMO:-1}"
       LLM_MODE: "${LLM_MODE:-mock}"
       LLM_BASE_URL: "${LLM_BASE_URL:-}"

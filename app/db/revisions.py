@@ -1,0 +1,64 @@
+"""Versioned publication primitives. Caller owns the transaction."""
+
+import hashlib
+import sqlite3
+from datetime import date
+
+from app.db.knowledge import terms
+from app.domain.documents import Period, corpus
+from app.schemas.documents import IndexedChunk, IndexedDocument
+
+
+def key(doc_id: str, corpus_id: str) -> str:
+    """Keep external document IDs local to a single corpus."""
+    return f"{corpus(corpus_id)}:{doc_id}"
+
+
+def publish(db: sqlite3.Connection, doc_id: str, doc: IndexedDocument) -> None:
+    """Idempotent ingestion. Metadata-only access changes keep their history."""
+    content = doc.model_dump_json(exclude={"owner", "visibility"})
+    fingerprint = hashlib.sha256(content.encode()).hexdigest()
+    previous = db.execute(
+        "SELECT fingerprint FROM revisions WHERE doc_id=? ORDER BY id DESC LIMIT 1", (doc_id,)
+    ).fetchone()
+    if previous and previous[0] == fingerprint:
+        return
+    period = Period(doc.valid_from or (date.today() if previous else date.min), doc.valid_to)
+    revision = db.execute(
+        """INSERT INTO revisions(doc_id,title,doc_type,fingerprint,valid_from,valid_to,content_hash)
+        VALUES(?,?,?,?,?,?,?) RETURNING id""",
+        (
+            doc_id,
+            doc.title,
+            doc.doc_type,
+            fingerprint,
+            period.start.isoformat(),
+            period.end.isoformat() if period.end else None,
+            doc.content_hash,
+        ),
+    ).fetchone()[0]
+    _insert_chunks(db, doc_id, revision, doc.chunks)
+    db.execute("INSERT INTO document_events(doc_id,action) VALUES (?, 'publish')", (doc_id,))
+
+
+def _insert_chunks(
+    db: sqlite3.Connection, doc_id: str, revision: int, chunks: list[IndexedChunk]
+) -> None:
+    for position, chunk in enumerate(chunks):
+        body_terms = terms(chunk.text)
+        db.execute(
+            """INSERT INTO chunks (doc_id, revision,locator,ord, page, section, text, tokens, section_tokens, token_count)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                doc_id,
+                revision,
+                chunk.locator,
+                position,
+                chunk.page,
+                chunk.section,
+                chunk.text,
+                " ".join(body_terms),
+                " ".join(terms(chunk.section or "")),
+                len(body_terms),
+            ),
+        )

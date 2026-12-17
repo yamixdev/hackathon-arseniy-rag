@@ -99,27 +99,28 @@ class Knowledge:
     def __init__(self, database: Database) -> None:
         self.db = database
 
-    def stats(self) -> dict:
+    def stats(self, corpus_id: str = "default") -> dict:
         with self.db.connect() as db:
             row = db.execute(
-                """SELECT count(*) AS documents,
-                    (SELECT count(*) FROM chunks JOIN documents d ON d.id = chunks.doc_id
-                     WHERE d.status = 'indexed') AS chunks,
-                    max(d.created_at) AS indexed_at
-                    FROM documents d WHERE d.status = 'indexed'"""
+                """SELECT count(DISTINCT d.id) AS documents,count(c.id) AS chunks,
+                max(d.created_at) AS indexed_at FROM documents d JOIN chunks c ON c.doc_id=d.id
+                WHERE d.status='indexed' AND d.deleted=0 AND d.corpus_id=? AND c.revision=(
+                SELECT id FROM revisions WHERE doc_id=d.id ORDER BY id DESC LIMIT 1)""",
+                (corpus_id,),
             ).fetchone()
         stats = dict(row)
         if stats["indexed_at"]:
             stats["indexed_at"] = stats["indexed_at"].replace(" ", "T") + "Z"
         return stats
 
-    def companies(self) -> list[dict]:
+    def companies(self, corpus_id: str = "default") -> list[dict]:
         with self.db.connect() as db:
             counts = dict(
                 db.execute(
                     """SELECT v.value, count(DISTINCT d.id)
                     FROM documents d, json_each(d.visibility) v
-                    WHERE d.status = 'indexed' GROUP BY v.value"""
+                    WHERE d.deleted=0 AND d.corpus_id=? AND d.status = 'indexed' GROUP BY v.value""",
+                    (corpus_id,),
                 ).fetchall()
             )
         return [
@@ -136,20 +137,34 @@ class Knowledge:
         scope: SearchScope = DEFAULT_SCOPE,
         as_of: date | None = None,
     ) -> list[Fragment]:
+        scope = scope.narrow(company)
+        permissions = set(scope.allowed)
+        if scope.include_shared:
+            permissions.add("shared")
         query_terms = set(terms(query))
         if not query_terms:
             return []
         with self.db.connect() as db:
             rows = db.execute(
-                f"""SELECT c.id, c.doc_id, d.title, d.doc_type, d.visibility,
+                f"""SELECT c.id, d.logical_id AS doc_id,r.title,r.doc_type,d.visibility,d.owner,c.revision,c.locator,
                     c.page, c.section, c.text, c.tokens, c.section_tokens,
                     -bm25(chunks_fts, 1.0, 0.4) AS score
                     FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid
                     JOIN documents d ON d.id = c.doc_id
-                    WHERE chunks_fts MATCH :expression AND d.status = 'indexed' AND {VISIBLE}
+                    JOIN revisions r ON r.id=c.revision
+                    WHERE chunks_fts MATCH :expression AND d.status='indexed' AND d.deleted=0
+                    AND d.corpus_id=:corpus AND {VISIBLE}
+                    AND EXISTS (SELECT 1 FROM json_each(d.visibility) v
+                        JOIN json_each(:permissions) p ON p.value=v.value)
+                    AND r.id=(SELECT id FROM revisions WHERE doc_id=d.id AND valid_from<=:day
+                        ORDER BY valid_from DESC,id DESC LIMIT 1)
+                    AND (r.valid_to IS NULL OR :day<r.valid_to)
                     ORDER BY score DESC, c.id
                     LIMIT :limit""",
                 {
+                    "corpus": scope.corpus_id,
+                    "permissions": json.dumps(sorted(permissions)),
+                    "day": (as_of or date.today()).isoformat(),
                     "expression": " OR ".join(f'"{term}"' for term in sorted(query_terms)),
                     "company": company,
                     "limit": max(50, k),
@@ -174,7 +189,11 @@ class Knowledge:
                     chunk_id=row["id"],
                     doc_id=row["doc_id"],
                     doc_title=row["title"],
-                    company=("shared" if "shared" in visibility else company or min(visibility)),
+                    company=(
+                        "shared"
+                        if "shared" in visibility
+                        else company or min(permissions.intersection(visibility))
+                    ),
                     doc_type=row["doc_type"],
                     page=row["page"],
                     section=row["section"],
@@ -182,6 +201,9 @@ class Knowledge:
                     score=row["score"],
                     coverage=len(matched) / len(query_terms),
                     visibility=tuple(sorted(visibility)),
+                    owner=row["owner"],
+                    revision=str(row["revision"]),
+                    locator=row["locator"],
                 )
             )
             if len(fragments) == k:
