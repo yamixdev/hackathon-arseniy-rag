@@ -8,15 +8,12 @@ from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 from pydantic import BaseModel, Field, StrictInt, StrictStr, field_validator
 
+from app.application.evaluation import EvaluationQuestion
 from app.presentation.errors import ApiError
 
 logger = logging.getLogger(__name__)
 MAX_QUESTIONS = 100
 MAX_XLSX_CONTENT = 16 * 1024 * 1024
-RECENT_RUNS = 8
-
-
-from app.application.evaluation import EvaluationQuestion
 
 
 class QuestionRow(BaseModel):

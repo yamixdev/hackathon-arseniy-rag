@@ -39,10 +39,18 @@ jobs:
         run: uv run --no-sync ruff check app scripts tests
       - name: Formatting
         run: uv run --no-sync ruff format --check app scripts tests
+      - name: Type checks and client behavior
+        run: |
+          uv run --no-sync ty check app scripts
+          node --test tests/e2e/client.test.cjs
       - name: Tests
         run: |
           uv run --no-sync python -m coverage run -m pytest -q
-          uv run --no-sync python -m coverage report --fail-under=85
+          uv run --no-sync python -m coverage report --fail-under=87.30
+          uv run --no-sync python -m coverage report --include="app/domain/*" --fail-under=95
+          uv run --no-sync python -m coverage report --include="app/application/*" --fail-under=90
+          uv run --no-sync python -m coverage report --include="app/infrastructure/*" --fail-under=80
+          uv run --no-sync python -m coverage report --include="app/presentation/*" --fail-under=85
       - name: Check layer boundaries
         run: uv run --no-sync python -m scripts.check_layers
 

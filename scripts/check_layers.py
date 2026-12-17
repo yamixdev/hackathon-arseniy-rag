@@ -17,7 +17,7 @@ def under(module: str, prefix: str) -> bool:
 
 
 def violation(source: str, target: str) -> bool:
-    """Enforce core isolation and selected legacy migration rules."""
+    """Enforce core isolation and the direction of adapter dependencies."""
     top = target.split(".")[0]
     for layer in ("app.domain", "app.application"):
         if under(source, layer):
@@ -25,6 +25,8 @@ def violation(source: str, target: str) -> bool:
                 return False
             return top not in sys.stdlib_module_names or top in INFRA_STDLIB
     if under(source, "app.presentation"):
+        if top in {"sqlite3", "pypdf", "docling", "httpx", "subprocess", "sqlalchemy"}:
+            return True
         return under(target, "app") and not any(
             under(target, p) for p in ("app.domain", "app.application", "app.presentation")
         )
