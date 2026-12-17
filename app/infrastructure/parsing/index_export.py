@@ -93,6 +93,34 @@ def chunks_from_blocks(
     return chunks
 
 
+def _locations(blocks: list[dict], directory: Path, metadata: dict) -> None:
+    """Enrich block references with PDF regions or the containing worksheet extent."""
+    if metadata.get("format") == "xlsx":
+        from openpyxl.utils.cell import get_column_letter
+
+        extents = {
+            s["name"]: f"A1:{get_column_letter(s['columns'])}{s['rows']}"
+            for s in metadata.get("sheets", [])
+        }
+        for block in blocks:
+            if block["section"] in extents:
+                block["ref"] = f"{block.get('ref', '')} worksheet:{extents[block['section']]}"
+    elif metadata.get("format") == "pdf":
+        document = json.loads((directory / "document.docling.json").read_text(encoding="utf-8"))
+        for block in blocks:
+            ref = block.get("ref", "").split("/")
+            if len(ref) != 3 or not ref[2].isdigit():
+                continue
+            items = document.get(ref[1], [])
+            if int(ref[2]) >= len(items):
+                continue
+            for region in items[int(ref[2])].get("prov", []):
+                box = region.get("bbox")
+                if box:
+                    coords = ",".join(str(round(box[k], 2)) for k in ("l", "t", "r", "b"))
+                    block["ref"] += f" p{region['page_no']}:{box['coord_origin']}({coords})"
+
+
 def export_documents(
     manifest: dict, converted: Path, source_root: Path, size: int = 1800, overlap: int = 200
 ) -> list[IndexedDocument]:
@@ -126,6 +154,7 @@ def export_documents(
             if file_hash(directory / artifact) != metadata["artifact_hashes"][artifact]:
                 raise ValueError(f"Modified conversion artifact: {identity}/{artifact}")
         blocks = json.loads((directory / "blocks.json").read_text(encoding="utf-8"))
+        _locations(blocks, directory, metadata)
         documents.append(
             IndexedDocument(
                 id=identity,

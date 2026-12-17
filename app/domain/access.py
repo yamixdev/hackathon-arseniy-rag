@@ -49,3 +49,13 @@ class SearchScope:
         """A filter can only remove permissions."""
         allowed = self.allowed if company is None else self.allowed.intersection({company})
         return SearchScope(self.corpus_id, allowed, self.include_shared)
+
+
+def restrict(previous: list[str], reviewed: list[str]) -> list[str]:
+    """Apply revocations immediately and postpone grants until publication."""
+    requested = visibility(reviewed)
+    if "shared" in previous:
+        return requested
+    if "shared" in requested:
+        return previous
+    return sorted(set(previous).intersection(requested))

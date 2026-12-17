@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from pathlib import PurePosixPath
 
 from app.application.documents import Publication, publish_batch
+from app.domain.access import restrict
 from app.infrastructure.index_models import IndexedChunk, IndexedDocument
 from app.infrastructure.persistence.sqlite.catalog import Catalog
 from app.infrastructure.persistence.sqlite.revisions import key, publish
@@ -116,6 +117,31 @@ class Documents(Catalog):
                     content_hash=row["content_hash"],
                 )
                 publish(db, key(doc_id, corpus_id), doc)
+
+    def restrict_access(self, corpus_id: str, entries: list[dict]) -> None:
+        """Narrow reviewed scopes even when a sibling cannot be parsed."""
+        with self.db.transaction() as db:
+            for entry in entries:
+                if not entry.get("visibility") or not entry.get("id"):
+                    continue
+                identity = key(entry["id"], corpus_id)
+                row = db.execute(
+                    "SELECT visibility FROM documents WHERE id=?", (identity,)
+                ).fetchone()
+                if not row:
+                    continue
+                previous = json.loads(row[0])
+                narrowed = restrict(previous, entry["visibility"])
+                if set(narrowed) != set(previous):
+                    db.execute(
+                        "UPDATE documents SET visibility=? WHERE id=?",
+                        (json.dumps(narrowed), identity),
+                    )
+                    db.execute(
+                        "INSERT INTO document_events(doc_id,action) VALUES(?,'restrict')",
+                        (identity,),
+                    )
+                    db.execute("DELETE FROM answers")
 
     def import_documents(
         self,

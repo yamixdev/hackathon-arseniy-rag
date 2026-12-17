@@ -234,3 +234,24 @@ def test_shared_visibility_cannot_be_combined_with_a_company():
 
     with pytest.raises(ValueError, match="shared"):
         parse_visibility("shared,mielta")
+
+
+def test_reviewed_id_and_failed_access_restriction(office_corpus):
+    """Retain an explicit identity and narrow access even when another document fails."""
+    source, state, path = office_corpus
+    entry = source_record(source / "commands.xlsx", source)
+    entry.update(id="commands", visibility=["shared"], owner="mielta")
+    sidecar = source / "corpus-manifest.json"
+    write_json(sidecar, {"documents": [entry]})
+    ingest_directory(source, state, path)
+    kb = Knowledge(Database(path))
+    hit = kb.search("STATUS", company="smartagro")[0]
+    assert hit.doc_id == "commands" and hit.owner == "mielta"
+    assert "A1:B2" in hit.locator
+    entry["visibility"] = ["mielta"]
+    write_json(sidecar, {"documents": [entry]})
+    (source / "bad.pdf").write_bytes(b"bad")
+    with pytest.raises(ValueError):
+        ingest_directory(source, state, path)
+    assert not kb.search("STATUS", company="smartagro")
+    assert kb.search("STATUS", company="mielta")

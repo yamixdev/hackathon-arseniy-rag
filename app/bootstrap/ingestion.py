@@ -50,6 +50,12 @@ def ingest_directory(
         previous = json.loads(selected_manifest.read_text(encoding="utf-8"))
     manifest = build_manifest(source, previous, default_visibility=companies)
     write_json(state_manifest, manifest)
+    if db_path.is_file():
+        existing = Database(db_path)
+        existing.initialize()
+        Documents(existing).restrict_access(
+            corpus_id, [item for item in manifest["documents"] if "default_visibility" not in item]
+        )
     if manifest["errors"] or not manifest["documents"]:
         raise ValueError(f"Empty or unreadable corpus; inspect {state_manifest}")
     converter = CorpusConverter(workdir / "converted", options or ConversionOptions())

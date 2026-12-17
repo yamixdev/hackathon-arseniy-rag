@@ -67,3 +67,29 @@ def test_refuse_legacy_database(tmp_path):
         conn.execute("CREATE TABLE documents (id TEXT)")
     with pytest.raises(RuntimeError, match="DB_PATH"):
         db.initialize()
+
+
+def test_public_date_and_corpus_selection(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.bootstrap.config import Settings
+    from app.main import create_app
+
+    db = Database(tmp_path / "versions.db")
+    db.initialize()
+    store = Documents(db)
+    store.import_documents([record("initial")], corpus_id="north", if_empty=False)
+    store.import_documents([record("current", "2025-01-01")], corpus_id="north", if_empty=False)
+    with TestClient(create_app(Settings(db_path=db.path))) as client:
+        for query, day in [("initial", "2024-06-02"), ("current", "2025-01-01")]:
+            params = {"corpus_id": "north", "as_of": day}
+            answer = client.post("/api/ask", json={"question": query, **params})
+            assert answer.json()["sources"][0]["snippet"] == query
+            assert answer.headers["x-request-id"] == answer.json()["request_id"]
+            found = client.get("/api/search", params={"q": query, **params})
+            assert found.json()["items"][0]["revision"] == answer.json()["sources"][0]["revision"]
+        assert client.get("/api/search", params={"q": "initial"}).status_code == 503
+        assert (
+            client.post("/api/ask", json={"question": "q", "corpus_id": "../bad"}).status_code
+            == 422
+        )

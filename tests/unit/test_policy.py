@@ -40,3 +40,11 @@ def test_batch_failure_never_exports_raw_error():
             [{"id": "a", "source_path": "a", "visibility": ["shared"]}], broken, reports.append
         )
     assert reports[0]["documents"][0]["error"] == "KeyError"
+
+
+def test_failed_batch_may_only_remove_grants():
+    from app.domain.access import restrict
+
+    assert restrict(["mielta"], ["shared"]) == ["mielta"]
+    assert restrict(["mielta"], ["smartagro"]) == []
+    assert restrict(["shared"], ["smartagro"]) == ["smartagro"]
