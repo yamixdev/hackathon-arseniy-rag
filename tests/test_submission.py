@@ -5,12 +5,12 @@ from fastapi.testclient import TestClient
 
 from app.application.errors import LLMTimeout
 from app.bootstrap.config import Settings
-from app.db.database import Database
-from app.db.demo import DEMO_DOCUMENTS
-from app.db.documents import Documents
+from app.infrastructure.index_models import IndexedChunk, IndexedDocument
+from app.infrastructure.persistence.sqlite.database import Database
+from app.infrastructure.persistence.sqlite.demo import DEMO_DOCUMENTS
+from app.infrastructure.persistence.sqlite.documents import Documents
 from app.main import create_app
-from app.schemas.ask import Answer
-from app.schemas.documents import IndexedChunk, IndexedDocument
+from app.presentation.schemas.ask import Answer
 
 
 def indexed_settings(tmp_path):

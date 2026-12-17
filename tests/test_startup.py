@@ -7,9 +7,9 @@ import pytest
 
 from app.bootstrap.config import Settings
 from app.bootstrap.ingestion import ingest_directory
-from app.db.database import Database
-from app.db.knowledge import Knowledge
-from app.parsing.inventory import source_record, write_json
+from app.infrastructure.parsing.inventory import source_record, write_json
+from app.infrastructure.persistence.sqlite.database import Database
+from app.infrastructure.persistence.sqlite.knowledge import Knowledge
 from scripts import start
 
 
@@ -162,7 +162,7 @@ def test_rapidocr_uses_writable_model_cache(tmp_path, monkeypatch):
     pytest.importorskip("docling")
     from docling.datamodel.base_models import InputFormat
 
-    from app.parsing.converter import ConversionOptions, make_converter
+    from app.infrastructure.parsing.converter import ConversionOptions, make_converter
 
     cache = tmp_path / "models"
     monkeypatch.setenv("RAPIDOCR_MODEL_DIR", str(cache))
@@ -172,8 +172,8 @@ def test_rapidocr_uses_writable_model_cache(tmp_path, monkeypatch):
 
 
 def test_folder_sync_removes_missing_documents_and_keeps_other_imports(tmp_path):
-    from app.db.documents import Documents
-    from app.schemas.documents import IndexedChunk, IndexedDocument
+    from app.infrastructure.index_models import IndexedChunk, IndexedDocument
+    from app.infrastructure.persistence.sqlite.documents import Documents
 
     def document(identifier, text):
         return IndexedDocument(
@@ -202,7 +202,7 @@ def test_folder_sync_removes_missing_documents_and_keeps_other_imports(tmp_path)
 def test_company_subfolders_and_manifest_override(tmp_path):
     from openpyxl import Workbook
 
-    from app.parsing.inventory import build_manifest
+    from app.infrastructure.parsing.inventory import build_manifest
 
     (tmp_path / "mielta").mkdir()
     (tmp_path / "shared").mkdir()

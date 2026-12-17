@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-from app.schemas.ask import Source
+from app.presentation.schemas.ask import Source
 
 
 class SearchResponse(BaseModel):

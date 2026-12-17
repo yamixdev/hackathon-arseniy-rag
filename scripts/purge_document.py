@@ -3,8 +3,8 @@
 import argparse
 
 from app.bootstrap.config import Settings
-from app.db.database import Database
-from app.db.documents import Documents
+from app.infrastructure.persistence.sqlite.database import Database
+from app.infrastructure.persistence.sqlite.documents import Documents
 
 
 def main() -> None:

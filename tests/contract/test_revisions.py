@@ -5,11 +5,11 @@ from datetime import date
 
 import pytest
 
-from app.db.database import Database
-from app.db.documents import Documents
-from app.db.knowledge import Knowledge
 from app.domain.access import SearchScope
-from app.schemas.documents import IndexedChunk, IndexedDocument
+from app.infrastructure.index_models import IndexedChunk, IndexedDocument
+from app.infrastructure.persistence.sqlite.database import Database
+from app.infrastructure.persistence.sqlite.documents import Documents
+from app.infrastructure.persistence.sqlite.knowledge import Knowledge
 
 
 def record(text="old", start="2024-01-01", **kwargs):

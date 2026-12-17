@@ -5,9 +5,9 @@ from datetime import date
 
 import snowballstemmer
 
-from app.db.database import Database
 from app.domain.access import COMPANIES, COMPANY_IDS, SearchScope
 from app.domain.evidence import Fragment
+from app.infrastructure.persistence.sqlite.database import Database
 
 WORDS = re.compile(r"[a-zа-я0-9]+")
 STOP_WORDS = frozenset(

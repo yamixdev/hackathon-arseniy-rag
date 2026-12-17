@@ -1,67 +1,15 @@
-import logging
 from pathlib import PurePosixPath
-from sqlite3 import Error as SQLiteError
-from threading import Lock
-from typing import Annotated, Literal
-from uuid import uuid4
+from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, Query, Request, UploadFile
-from pypdf.errors import PyPdfError
 
-from app.db.documents import Documents
 from app.domain.access import parse_visibility
+from app.domain.documents import DocumentType
 from app.presentation.errors import ApiError
-from app.schemas.ask import CompanyId, CorpusId
-from app.schemas.documents import DocumentType
+from app.presentation.schemas.ask import CompanyId, CorpusId
 
 router = APIRouter(prefix="/api", tags=["documents"])
-logger = logging.getLogger(__name__)
 MAX_FILE_SIZE = 10 * 1024 * 1024
-MAX_PDF_PAGES = 500
-MAX_PDF_TEXT = 2_000_000
-
-
-class ReindexTask:
-    def __init__(self) -> None:
-        self.lock = Lock()
-        self.id: str | None = None
-        self.status: Literal["started", "completed", "error"] | None = None
-
-    def start(self) -> dict:
-        with self.lock:
-            if self.status == "started":
-                raise ApiError(409, "REINDEX_IN_PROGRESS", "Переиндексация уже запущена.")
-            self.id = uuid4().hex
-            self.status = "started"
-            return {"task_id": self.id, "status": self.status}
-
-    def get(self, task_id: str) -> dict:
-        with self.lock:
-            if task_id != self.id:
-                raise ApiError(404, "NOT_FOUND", "Задача переиндексации не найдена.")
-            return {"task_id": self.id, "status": self.status}
-
-    def run(self, documents: Documents) -> None:
-        try:
-            documents.rebuild_search()
-        except SQLiteError as error:
-            logger.error("FTS rebuild failed (%s)", type(error).__name__)
-            status = "error"
-        else:
-            status = "completed"
-        with self.lock:
-            self.status = status
-
-
-def _index_upload(
-    parse_upload, documents: Documents, doc_id: str, text: str | None, raw: bytes
-) -> None:
-    try:
-        chunks, pages = parse_upload("source.pdf" if text is None else "source.txt", raw)
-        documents.finish_upload(doc_id, chunks, pages)
-    except (PyPdfError, SQLiteError, ValueError, TypeError) as error:
-        logger.warning("Document indexing failed (%s)", type(error).__name__)
-        documents.fail_upload(doc_id)
 
 
 @router.get("/documents")
@@ -92,6 +40,7 @@ def upload_document(
     request: Request,
     tasks: BackgroundTasks,
     file: Annotated[UploadFile, File()],
+    corpus_id: CorpusId = "default",
     visibility: Annotated[str, Form(max_length=250)] = "shared",
 ) -> dict:
     filename = PurePosixPath((file.filename or "").replace("\\", "/")).name
@@ -113,10 +62,9 @@ def upload_document(
             raise ApiError(400, "BAD_REQUEST", "Текстовый файл должен быть в UTF-8.") from error
         if not text.strip():
             raise ApiError(400, "BAD_REQUEST", "Файл не содержит текста.")
-    documents = request.app.state.documents
-    doc_id = uuid4().hex
-    documents.queue_upload(doc_id, filename, company_ids)
-    tasks.add_task(_index_upload, request.app.state.parse_upload, documents, doc_id, text, raw)
+    jobs = request.app.state.jobs
+    doc_id = jobs.upload(filename, raw, company_ids, corpus_id)
+    tasks.add_task(jobs.run, doc_id)
     return {"doc_id": doc_id, "status": "indexing"}
 
 
@@ -128,15 +76,15 @@ def delete_document(doc_id: str, request: Request, corpus_id: CorpusId = "defaul
 
 @router.post("/reindex", status_code=202)
 def reindex(request: Request, tasks: BackgroundTasks) -> dict:
-    job = request.app.state.reindex
-    state = job.start()
-    tasks.add_task(job.run, request.app.state.documents)
+    job = request.app.state.jobs
+    state = job.reindex()
+    tasks.add_task(job.run, state["task_id"])
     return state
 
 
 @router.get("/reindex/{task_id}")
 def reindex_status(task_id: str, request: Request) -> dict:
-    return request.app.state.reindex.get(task_id)
+    return request.app.state.jobs.get(task_id)
 
 
 @router.post("/documents/{doc_id}/restore", status_code=204)

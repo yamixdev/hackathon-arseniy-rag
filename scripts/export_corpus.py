@@ -4,8 +4,8 @@ import argparse
 import json
 from pathlib import Path
 
-from app.parsing.index_export import export_documents
-from app.parsing.inventory import write_json
+from app.infrastructure.parsing.index_export import export_documents
+from app.infrastructure.parsing.inventory import write_json
 
 
 def main() -> None:

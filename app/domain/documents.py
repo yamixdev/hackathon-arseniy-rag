@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 from datetime import date
+from typing import Literal
 
 CORPUS_PATTERN = r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"
 
@@ -24,3 +25,6 @@ class Period:
     def __post_init__(self) -> None:
         if self.end is not None and self.end <= self.start:
             raise ValueError("Invalid effective period")
+
+
+DocumentType = Literal["manual", "regulation", "contract", "act", "protocol", "other"]

@@ -1,27 +1,32 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 import httpx
+import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
-from app.api.documents import ReindexTask
-from app.api.documents import router as documents_router
-from app.api.evaluations import router as evaluations_router
-from app.api.routes import router
 from app.application.answering import AnswerQuestion
 from app.application.errors import ApplicationError
 from app.application.evaluation import Evaluations
+from app.application.jobs import Jobs
 from app.bootstrap.config import VERSION, Settings
-from app.db.database import Database
-from app.db.documents import Documents
-from app.db.knowledge import Knowledge, terms
 from app.infrastructure.ai.llm import LLMClient
 from app.infrastructure.ai.prompts import SYSTEM_PROMPT
 from app.infrastructure.cache.answers import SQLiteAnswerCache
-from app.parsing.uploads import parse_upload
+from app.infrastructure.jobs.parser import UploadHandler
+from app.infrastructure.observability.events import configure, observe
+from app.infrastructure.persistence.sqlite.database import Database
+from app.infrastructure.persistence.sqlite.documents import Documents
+from app.infrastructure.persistence.sqlite.knowledge import Knowledge, terms
+from app.infrastructure.persistence.sqlite.tasks import RunStorage, SQLiteJobs
+from app.infrastructure.storage.originals import Originals
+from app.presentation.api.documents import router as documents_router
+from app.presentation.api.evaluations import router as evaluations_router
+from app.presentation.api.routes import router
 from app.presentation.errors import ApiError, error_response, handle_api_error, handle_validation
 
 
@@ -33,19 +38,30 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         database = Database(settings.db_path)
-        database.initialize()
+        await asyncio.to_thread(database.initialize)
         async with httpx.AsyncClient(
             timeout=settings.llm_timeout_seconds, transport=transport
         ) as client:
             app.state.settings = settings
             app.state.knowledge = Knowledge(database)
             app.state.documents = Documents(database)
-            app.state.reindex = ReindexTask()
-            app.state.parse_upload = parse_upload
+            originals = Originals(database.path)
+            documents = app.state.documents
+            app.state.jobs = Jobs(
+                SQLiteJobs(database),
+                documents,
+                originals.put,
+                {
+                    "upload": UploadHandler(documents, originals),
+                    "reindex": lambda job: documents.rebuild_search(),
+                },
+                structlog.get_logger().info,
+            )
             app.state.llm = LLMClient(settings, client)
             app.state.answers = AnswerQuestion(
                 app.state.knowledge,
                 tokenize=terms,
+                event=structlog.get_logger().info,
                 generator=app.state.llm if settings.llm_configured else None,
                 require_model=settings.llm_mode == "real",
                 threshold=settings.abstain_threshold,
@@ -53,10 +69,18 @@ def create_app(
                 cache=SQLiteAnswerCache(database),
                 namespace=repr((settings.llm_base_url, settings.llm_model, SYSTEM_PROMPT)),
             )
-            app.state.evaluations = Evaluations(app.state.answers)
-            yield
+            app.state.evaluations = await asyncio.to_thread(
+                Evaluations, app.state.answers, RunStorage(database)
+            )
+            pending = await asyncio.to_thread(app.state.jobs.store.pending)
+            async with asyncio.TaskGroup() as group:
+                group.create_task(asyncio.to_thread(app.state.jobs.recover, pending))
+                group.create_task(app.state.evaluations.recover())
+                yield
 
     app = FastAPI(title="Арсенал RAG", version=VERSION, lifespan=lifespan)
+    configure()
+    app.middleware("http")(observe)
     app.include_router(router)
     app.include_router(documents_router)
     app.include_router(evaluations_router)
@@ -70,6 +94,7 @@ def create_app(
             "BAD_REQUEST": 400,
             "NOT_FOUND": 404,
             "EVALUATION_IN_PROGRESS": 409,
+            "REINDEX_IN_PROGRESS": 409,
         }.get(error.code, 500)
         return error_response(status, error.code, str(error))
 

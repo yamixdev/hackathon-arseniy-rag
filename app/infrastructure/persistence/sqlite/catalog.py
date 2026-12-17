@@ -3,9 +3,9 @@
 import json
 import sqlite3
 
-from app.db.database import Database
-from app.db.knowledge import VISIBLE
-from app.db.revisions import key
+from app.infrastructure.persistence.sqlite.database import Database
+from app.infrastructure.persistence.sqlite.knowledge import VISIBLE
+from app.infrastructure.persistence.sqlite.revisions import key
 
 DOCUMENT_FIELDS = """d.logical_id AS id,d.corpus_id,d.owner,d.title, d.doc_type, d.visibility, d.pages, d.ocr_used,
     d.status, d.doc_date, d.counterparty,

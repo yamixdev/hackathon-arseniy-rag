@@ -8,10 +8,10 @@ from app.application.errors import LLMInvalidResponse
 from app.application.models import Generation
 from app.application.validation import render
 from app.bootstrap.config import Settings
-from app.db.database import Database
-from app.db.demo import DEMO_DOCUMENTS
-from app.db.documents import Documents
-from app.db.knowledge import Fragment
+from app.infrastructure.persistence.sqlite.database import Database
+from app.infrastructure.persistence.sqlite.demo import DEMO_DOCUMENTS
+from app.infrastructure.persistence.sqlite.documents import Documents
+from app.infrastructure.persistence.sqlite.knowledge import Fragment
 from app.main import create_app
 
 QUESTION = "Какие тарифы на абонентское обслуживание?"

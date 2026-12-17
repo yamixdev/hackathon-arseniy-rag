@@ -1,3 +1,5 @@
+import json
+from dataclasses import asdict
 from datetime import datetime
 from pathlib import PurePosixPath
 from typing import Annotated
@@ -44,7 +46,8 @@ def repeat(run_id: str, request: Request, tasks: BackgroundTasks) -> dict:
 
 @router.get("/{run_id}/results")
 def download(run_id: str, request: Request) -> Response:
-    content = request.app.state.evaluations.export(run_id)
+    rows = request.app.state.evaluations.results(run_id)
+    content = "".join(json.dumps(asdict(row), ensure_ascii=False) + "\n" for row in rows)
     time = datetime.now().strftime("%Y%m%d-%H%M%S")
     filename = quote(f"results_Арсенал-RAG_{time}_{run_id[:6]}.jsonl", safe="")
     return Response(

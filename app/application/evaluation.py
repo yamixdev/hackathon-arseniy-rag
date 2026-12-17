@@ -1,9 +1,9 @@
-import json
+import asyncio
 import logging
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from threading import Lock
 from time import perf_counter
-from typing import Literal
+from typing import Literal, Protocol
 from uuid import uuid4
 
 from app.application.answering import AnswerQuestion
@@ -56,12 +56,22 @@ class EvaluationRun:
         }
 
 
+class RunStore(Protocol):
+    def load(self) -> list[EvaluationRun]: ...
+    def save(self, run: EvaluationRun) -> None: ...
+
+
 class Evaluations:
-    def __init__(self, answer_service: AnswerQuestion) -> None:
+    def __init__(self, answer_service: AnswerQuestion, store: RunStore) -> None:
         self.answers = answer_service
         self._lock = Lock()
-        self._runs: dict[str, EvaluationRun] = {}
-        self._active: str | None = None
+        self.store = store
+        self._runs = {run.id: run for run in store.load()}
+        self._active = next((r.id for r in self._runs.values() if r.state == "running"), None)
+
+    async def recover(self) -> None:
+        if self._active:
+            await self.run(self._active)
 
     def _find(self, run_id: str) -> EvaluationRun:
         run = self._runs.get(run_id)
@@ -76,6 +86,7 @@ class Evaluations:
             if len(self._runs) >= RECENT_RUNS:
                 del self._runs[next(iter(self._runs))]
             run = EvaluationRun(uuid4().hex, questions)
+            self.store.save(run)
             self._runs[run.id] = run
             self._active = run.id
             return run.summary()
@@ -89,27 +100,37 @@ class Evaluations:
         with self._lock:
             return self._find(run_id).summary()
 
-    def export(self, run_id: str) -> str:
+    def results(self, run_id: str) -> tuple[EvaluationRow, ...]:
         with self._lock:
             run = self._find(run_id)
             if run.state != "completed":
                 raise RunBusy("Дождитесь окончания прогона.")
             rows = tuple(run.rows)
-        return "".join(json.dumps(asdict(row), ensure_ascii=False) + "\n" for row in rows)
+        return rows
 
     async def run(self, run_id: str) -> None:
         with self._lock:
             run = self._find(run_id)
         try:
-            for question in run.questions:
+            for question in run.questions[len(run.rows) :]:
                 row = await self._answer(question)
                 with self._lock:
                     run.rows.append(row)
                     run.errors += bool(row.error)
+                await asyncio.to_thread(self.store.save, run)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - checkpoint failure is terminal for this run
+            run.state = "failed"
         finally:
-            with self._lock:
-                run.state = "completed" if len(run.rows) == len(run.questions) else "failed"
-                self._active = None
+            if run.state == "failed" or len(run.rows) == len(run.questions):
+                await asyncio.to_thread(self._complete, run)
+
+    def _complete(self, run: EvaluationRun) -> None:
+        with self._lock:
+            run.state = "completed" if len(run.rows) == len(run.questions) else "failed"
+            self._active = None
+            self.store.save(run)
 
     async def _answer(self, question: EvaluationQuestion) -> EvaluationRow:
         started = perf_counter()

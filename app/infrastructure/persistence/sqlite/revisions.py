@@ -4,9 +4,9 @@ import hashlib
 import sqlite3
 from datetime import date
 
-from app.db.knowledge import terms
 from app.domain.documents import Period, corpus
-from app.schemas.documents import IndexedChunk, IndexedDocument
+from app.infrastructure.index_models import IndexedChunk, IndexedDocument
+from app.infrastructure.persistence.sqlite.knowledge import terms
 
 
 def key(doc_id: str, corpus_id: str) -> str:

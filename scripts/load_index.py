@@ -4,10 +4,10 @@ from pathlib import Path
 from pydantic import TypeAdapter, ValidationError
 
 from app.bootstrap.config import Settings
-from app.db.database import Database
-from app.db.demo import DEMO_DOCUMENTS
-from app.db.documents import Documents
-from app.schemas.documents import IndexedDocument
+from app.infrastructure.index_models import IndexedDocument
+from app.infrastructure.persistence.sqlite.database import Database
+from app.infrastructure.persistence.sqlite.demo import DEMO_DOCUMENTS
+from app.infrastructure.persistence.sqlite.documents import Documents
 
 
 def main() -> None:

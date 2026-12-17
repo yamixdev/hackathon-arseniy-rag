@@ -7,6 +7,7 @@ import logging
 import re
 from collections.abc import Callable
 from dataclasses import asdict, replace
+from time import perf_counter
 
 from app.application.errors import (
     CacheError,
@@ -49,6 +50,7 @@ class AnswerQuestion:
         retriever: Retriever,
         *,
         tokenize: Tokenizer,
+        event: Callable[..., None] | None = None,
         generator: Generator | None = None,
         cache: AnswerCache | None = None,
         reranker: Reranker | None = None,
@@ -57,6 +59,7 @@ class AnswerQuestion:
         namespace: str = "",
         require_model: bool = False,
     ) -> None:
+        self.event = event
         self.search = retriever
         self.tokenize = tokenize
         self.generator = generator
@@ -87,6 +90,7 @@ class AnswerQuestion:
         company = request.company or (next(iter(mentioned)) if len(mentioned) == 1 else None)
         scope = request.scope.narrow(company)
         query = " ".join((normalized, *history))
+        start = perf_counter()
         hits = await asyncio.to_thread(
             self.search.search, query, company, 50, scope=scope, as_of=request.as_of
         )
@@ -102,6 +106,13 @@ class AnswerQuestion:
             request.top_k or self.top_k,
             historical=request.as_of is not None,
         )
+        if self.event:
+            self.event(
+                "retrieval",
+                candidates=len(hits),
+                selected=len(evidence.fragments),
+                duration_ms=round((perf_counter() - start) * 1000),
+            )
         if not evidence.fragments:
             return no_answer()
         private = {v for hit in evidence.fragments for v in hit.visibility if v in scope.allowed}

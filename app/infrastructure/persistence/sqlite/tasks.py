@@ -1,0 +1,96 @@
+"""SQLite queue for the single local executor."""
+
+import json
+import sqlite3
+
+from pydantic import TypeAdapter
+
+from app.application.evaluation import RECENT_RUNS, EvaluationRun
+from app.application.jobs import Job, MissingJob, ReindexBusy
+from app.infrastructure.persistence.sqlite.database import Database
+from app.infrastructure.persistence.sqlite.revisions import key
+
+
+class SQLiteJobs:
+    def __init__(self, db: Database):
+        self.db = db
+
+    def schedule(self, task_id: str) -> None:
+        try:
+            with self.db.transaction() as conn:
+                conn.execute(
+                    "INSERT INTO jobs(id,kind,payload,state) VALUES(?,'reindex','{}','queued')",
+                    (task_id,),
+                )
+        except sqlite3.IntegrityError as exc:
+            raise ReindexBusy("Переиндексация уже запущена.") from exc
+
+    def pending(self) -> list[str]:
+        with self.db.transaction() as conn:
+            conn.execute("UPDATE jobs SET state='queued' WHERE state='running'")
+            return [
+                r[0]
+                for r in conn.execute("SELECT id FROM jobs WHERE state='queued' ORDER BY rowid")
+            ]
+
+    def claim(self, task_id: str) -> Job | None:
+        with self.db.transaction() as conn:
+            row = conn.execute(
+                """UPDATE jobs SET state='running',attempts=attempts+1,updated_at=CURRENT_TIMESTAMP
+                WHERE id=? AND state='queued' RETURNING kind,payload,attempts""",
+                (task_id,),
+            ).fetchone()
+            return Job(task_id, row[0], json.loads(row[1]), row[2]) if row else None
+
+    def finish(self, job: Job, success: bool) -> None:
+        with self.db.transaction() as conn:
+            if job.kind == "upload":
+                document = key(job.id, job.payload["corpus_id"])
+                row = conn.execute(
+                    "SELECT status FROM documents WHERE id=?", (document,)
+                ).fetchone()
+                success = bool(row and row[0] == "indexed")
+                if not success:
+                    conn.execute(
+                        "UPDATE documents SET status='error' WHERE id=? AND status='indexing'",
+                        (document,),
+                    )
+            conn.execute(
+                "UPDATE jobs SET state=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                ("completed" if success else "error", job.id),
+            )
+
+    def status(self, task_id: str) -> str:
+        with self.db.connect() as conn:
+            row = conn.execute(
+                "SELECT state FROM jobs WHERE id=? AND kind='reindex'", (task_id,)
+            ).fetchone()
+        if not row:
+            raise MissingJob("Задача переиндексации не найдена.")
+        return "started" if row[0] in {"queued", "running"} else row[0]
+
+
+_runs = TypeAdapter(EvaluationRun)
+
+
+class RunStorage:
+    def __init__(self, db: Database):
+        self.db = db
+
+    def load(self) -> list[EvaluationRun]:
+        with self.db.connect() as conn:
+            return [
+                _runs.validate_json(row[0])
+                for row in conn.execute("SELECT payload FROM evaluations ORDER BY rowid")
+            ]
+
+    def save(self, run: EvaluationRun) -> None:
+        with self.db.transaction() as conn:
+            conn.execute(
+                """INSERT INTO evaluations VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload""",
+                (run.id, _runs.dump_json(run).decode()),
+            )
+            conn.execute(
+                "DELETE FROM evaluations WHERE rowid NOT IN (SELECT rowid FROM evaluations ORDER BY rowid DESC LIMIT ?)",
+                (RECENT_RUNS,),
+            )

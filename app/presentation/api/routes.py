@@ -2,7 +2,6 @@ from dataclasses import asdict
 from datetime import date
 from time import perf_counter
 from typing import Annotated
-from uuid import uuid4
 
 from fastapi import APIRouter, Query, Request
 
@@ -10,21 +9,26 @@ from app.application.models import AskCommand, History
 from app.application.validation import source
 from app.domain.access import SearchScope
 from app.presentation.errors import ApiError
-from app.schemas.ask import AskRequest, AskResponse, CompanyId, CorpusId, Source
-from app.schemas.search import SearchResponse
+from app.presentation.schemas.ask import AskRequest, AskResponse, CompanyId, CorpusId, Source
+from app.presentation.schemas.search import SearchResponse
 
 router = APIRouter(prefix="/api")
 
 
 @router.get("/health")
-def health(request: Request) -> dict:
+def health(request: Request, corpus_id: CorpusId = "default") -> dict:
     state = request.app.state
-    stats = state.knowledge.stats()
+    stats = state.knowledge.stats(corpus_id)
     configured = state.settings.llm_configured
     reachable = state.llm.reachable
     return {
         "status": "ok" if stats["chunks"] and configured and reachable is not False else "degraded",
         "version": request.app.version,
+        "process": "alive",
+        "index_ready": bool(stats["chunks"]),
+        "generation_mode": "model"
+        if configured
+        else ("extract" if state.settings.llm_mode == "mock" else "configuration_error"),
         "index": stats,
         "llm": {
             "configured": configured,
@@ -54,7 +58,7 @@ async def ask(payload: AskRequest, request: Request) -> AskResponse:
     )
     return AskResponse(
         **asdict(answer),
-        request_id="q_" + uuid4().hex,
+        request_id=request.state.request_id,
         latency_ms=round((perf_counter() - started) * 1000),
     )
 

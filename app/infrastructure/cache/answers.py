@@ -6,7 +6,7 @@ from pydantic import TypeAdapter
 
 from app.application.errors import CacheError
 from app.application.models import Answer
-from app.db.database import Database
+from app.infrastructure.persistence.sqlite.database import Database
 
 _codec = TypeAdapter(Answer)
 

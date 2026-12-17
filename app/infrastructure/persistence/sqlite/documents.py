@@ -2,9 +2,9 @@ import json
 import sqlite3
 from pathlib import PurePosixPath
 
-from app.db.catalog import Catalog
-from app.db.revisions import key, publish
-from app.schemas.documents import IndexedChunk, IndexedDocument
+from app.infrastructure.index_models import IndexedChunk, IndexedDocument
+from app.infrastructure.persistence.sqlite.catalog import Catalog
+from app.infrastructure.persistence.sqlite.revisions import key, publish
 
 
 class Documents(Catalog):
@@ -34,12 +34,12 @@ class Documents(Catalog):
         return self._change(doc_id, corpus_id, "purge")
 
     def queue_upload(
-        self, doc_id: str, filename: str, visibility: list[str], corpus_id: str = "default"
+        self, doc_id: str, filename: str, visibility: list[str], corpus_id: str, digest: str
     ) -> None:
-        with self.db.connect() as db:
+        with self.db.transaction() as db:
             db.execute(
-                """INSERT INTO documents (id,logical_id,corpus_id,title, source_path, doc_type, visibility, status)
-                VALUES (?, ?, ?, ?, ?, 'other', ?, 'indexing')""",
+                """INSERT INTO documents(id,logical_id,corpus_id,title,source_path,doc_type,visibility,status,content_hash)
+                VALUES(?,?,?,?,?,'other',?,'indexing',?)""",
                 (
                     key(doc_id, corpus_id),
                     doc_id,
@@ -47,7 +47,13 @@ class Documents(Catalog):
                     PurePosixPath(filename).stem,
                     filename,
                     json.dumps(visibility),
+                    digest,
                 ),
+            )
+            payload = {"filename": filename, "digest": digest, "corpus_id": corpus_id}
+            db.execute(
+                "INSERT INTO jobs(id,kind,payload,state) VALUES(?,'upload',?,'queued')",
+                (doc_id, json.dumps(payload)),
             )
 
     def finish_upload(
@@ -73,13 +79,6 @@ class Documents(Catalog):
                     content_hash=row["content_hash"],
                 )
                 publish(db, key(doc_id, corpus_id), doc)
-
-    def fail_upload(self, doc_id: str, corpus_id: str = "default") -> None:
-        with self.db.connect() as db:
-            db.execute(
-                "UPDATE documents SET status = 'error' WHERE id = ? AND status = 'indexing'",
-                (key(doc_id, corpus_id),),
-            )
 
     def import_documents(
         self,

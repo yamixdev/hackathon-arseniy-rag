@@ -5,8 +5,8 @@ import json
 import time
 from pathlib import Path
 
-from app.parsing.converter import ConversionOptions, CorpusConverter
-from app.parsing.inventory import discover, write_json
+from app.infrastructure.parsing.converter import ConversionOptions, CorpusConverter
+from app.infrastructure.parsing.inventory import discover, write_json
 
 
 def main() -> None:
@@ -47,7 +47,7 @@ def main() -> None:
         }
     for path in discover(args.input):
         try:
-            from app.parsing.inventory import file_hash
+            from app.infrastructure.parsing.inventory import file_hash
 
             entry = manifest.get(path.relative_to(root).as_posix(), {})
             blank_pages = (

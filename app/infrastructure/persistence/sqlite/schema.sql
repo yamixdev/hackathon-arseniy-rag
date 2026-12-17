@@ -86,3 +86,13 @@ CREATE TABLE IF NOT EXISTS answers (
 );
 
 PRAGMA user_version=2;
+
+CREATE TABLE IF NOT EXISTS jobs (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL,
+    state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX IF NOT EXISTS active_rebuild ON jobs(kind) WHERE kind='reindex' AND state IN ('queued','running');
+CREATE TABLE IF NOT EXISTS evaluations (
+    id TEXT PRIMARY KEY, payload TEXT NOT NULL
+);

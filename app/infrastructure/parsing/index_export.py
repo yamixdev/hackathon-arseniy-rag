@@ -3,9 +3,9 @@
 import json
 from pathlib import Path
 
-from app.parsing.converter import ARTIFACTS
-from app.parsing.inventory import file_hash
-from app.schemas.documents import IndexedChunk, IndexedDocument
+from app.infrastructure.index_models import IndexedChunk, IndexedDocument
+from app.infrastructure.parsing.converter import ARTIFACTS
+from app.infrastructure.parsing.inventory import file_hash
 
 
 def split_text(text: str, size: int, overlap: int) -> list[str]:

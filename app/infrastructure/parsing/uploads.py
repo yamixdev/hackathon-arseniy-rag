@@ -6,7 +6,7 @@ from pathlib import PurePosixPath
 
 from pypdf import PdfReader
 
-from app.schemas.documents import IndexedChunk
+from app.infrastructure.index_models import IndexedChunk
 
 MAX_PDF_PAGES = 500
 MAX_PDF_TEXT = 2_000_000

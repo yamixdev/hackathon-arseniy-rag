@@ -5,8 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.domain.access import CompanyId
 from app.domain.access import visibility as validate_visibility
-
-DocumentType = Literal["manual", "regulation", "contract", "act", "protocol", "other"]
+from app.domain.documents import DocumentType
 
 
 class IndexedChunk(BaseModel):

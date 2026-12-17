@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass
 from importlib.metadata import version
 from pathlib import Path
 
-from app.parsing.inventory import file_hash, inspect_source, write_json
+from app.infrastructure.parsing.inventory import file_hash, inspect_source, write_json
 
 PARSER_REVISION = 2
 ARTIFACTS = ("document.md", "document.docling.json", "blocks.json")

@@ -4,8 +4,13 @@ import json
 
 import pytest
 
-from app.parsing.index_export import chunks_from_blocks, export_documents, split_table, split_text
-from app.parsing.inventory import file_hash, source_record, write_json
+from app.infrastructure.parsing.index_export import (
+    chunks_from_blocks,
+    export_documents,
+    split_table,
+    split_text,
+)
+from app.infrastructure.parsing.inventory import file_hash, source_record, write_json
 
 
 def test_text_chunks_cover_content_and_keep_overlap():
@@ -115,7 +120,7 @@ def test_real_office_conversion_preserves_lists_sheets_and_table_values(tmp_path
     from docx import Document
     from openpyxl import Workbook
 
-    from app.parsing.converter import ConversionOptions, CorpusConverter
+    from app.infrastructure.parsing.converter import ConversionOptions, CorpusConverter
 
     source = tmp_path / "source"
     source.mkdir()
@@ -154,7 +159,7 @@ def test_real_office_conversion_preserves_lists_sheets_and_table_values(tmp_path
 def test_pdf_furniture_is_preserved_with_original_page():
     """Keep contract identifiers even when classified as a page header."""
     core = pytest.importorskip("docling_core.types.doc")
-    from app.parsing.converter import document_blocks
+    from app.infrastructure.parsing.converter import document_blocks
 
     doc = core.DoclingDocument(name="contract")
     doc.add_page(page_no=3, size=core.Size(width=600, height=800))

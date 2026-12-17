@@ -5,14 +5,14 @@ import time
 from pathlib import Path
 
 from app.application.ingestion import prepare_batch
-from app.db.database import Database
-from app.db.documents import Documents
 from app.domain.access import parse_visibility
 from app.domain.documents import corpus
+from app.infrastructure.parsing.converter import ConversionOptions, CorpusConverter
+from app.infrastructure.parsing.index_export import export_documents
+from app.infrastructure.parsing.inventory import build_manifest, write_json
+from app.infrastructure.persistence.sqlite.database import Database
+from app.infrastructure.persistence.sqlite.documents import Documents
 from app.infrastructure.storage.originals import Originals
-from app.parsing.converter import ConversionOptions, CorpusConverter
-from app.parsing.index_export import export_documents
-from app.parsing.inventory import build_manifest, write_json
 
 
 def ingest_directory(

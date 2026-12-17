@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from app.parsing.inventory import build_manifest, write_json
+from app.infrastructure.parsing.inventory import build_manifest, write_json
 
 
 def main() -> None:

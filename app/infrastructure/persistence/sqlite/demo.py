@@ -1,4 +1,4 @@
-from app.schemas.documents import IndexedChunk, IndexedDocument
+from app.infrastructure.index_models import IndexedChunk, IndexedDocument
 
 DEMO_DOCUMENTS = [
     IndexedDocument(

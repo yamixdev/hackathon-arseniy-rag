@@ -36,7 +36,7 @@ def main(argv: list[str] | None = None) -> None:
     try:
         if args.documents_dir is not None:
             from app.bootstrap.ingestion import ingest_directory
-            from app.parsing.converter import ConversionOptions
+            from app.infrastructure.parsing.converter import ConversionOptions
 
             print(f"Preparing corpus from {args.documents_dir} before API startup", flush=True)
             ingest_directory(
@@ -50,9 +50,9 @@ def main(argv: list[str] | None = None) -> None:
                 force=args.force,
             )
         elif os.environ.get("RAG_DEMO") == "1":
-            from app.db.database import Database
-            from app.db.demo import DEMO_DOCUMENTS
-            from app.db.documents import Documents
+            from app.infrastructure.persistence.sqlite.database import Database
+            from app.infrastructure.persistence.sqlite.demo import DEMO_DOCUMENTS
+            from app.infrastructure.persistence.sqlite.documents import Documents
 
             database = Database(settings.db_path)
             database.initialize()
@@ -60,8 +60,8 @@ def main(argv: list[str] | None = None) -> None:
     except PackageNotFoundError:
         parser.error("Parsing dependencies are missing; rebuild with --build-arg INSTALL_PARSING=1")
     except (OSError, ValueError, KeyError) as exc:
-        from app.db.database import Database
-        from app.db.knowledge import Knowledge
+        from app.infrastructure.persistence.sqlite.database import Database
+        from app.infrastructure.persistence.sqlite.knowledge import Knowledge
 
         if (
             args.prepare_only

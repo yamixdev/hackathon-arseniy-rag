@@ -10,11 +10,11 @@ from pydantic import SecretStr, ValidationError
 
 from app.bootstrap.config import Settings
 from app.bootstrap.ingestion import ingest_directory
-from app.db.database import Database
-from app.db.documents import Documents
+from app.infrastructure.index_models import IndexedChunk, IndexedDocument
+from app.infrastructure.parsing.inventory import build_manifest, write_json
+from app.infrastructure.persistence.sqlite.database import Database
+from app.infrastructure.persistence.sqlite.documents import Documents
 from app.main import create_app
-from app.parsing.inventory import build_manifest, write_json
-from app.schemas.documents import IndexedChunk, IndexedDocument
 
 
 def doc(key, text, visibility=None):
