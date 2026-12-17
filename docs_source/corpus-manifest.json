@@ -4,6 +4,11 @@
       "source_path": "SCAN_202407080000_127313ПО_001.pdf",
       "sha256": "f891a6419c6ef6d4586e7c72f509be072146456c3a522a25e83c91ac40fe73a1",
       "verified_blank_pages": [6]
+    },
+    {
+      "source_path": "Эскорт TD-BLE.pdf",
+      "sha256": "6b41881dab6d74bafaea34e22a2f52b275b9e9a62b407c0c0badeb3c73960483",
+      "verified_blank_pages": [2]
     }
   ]
 }

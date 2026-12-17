@@ -26,7 +26,7 @@ BASELINE = {
         "openpyxl",
         "openpyxl.utils.exceptions",
     },
-    "app.parsing.ingestion": {"app.db.database", "app.db.documents"},
+    "app.bootstrap.ingestion": {"app.db.database", "app.db.documents"},
     "app.parsing.inventory": {"app.db.knowledge"},
     "app.api.documents": {
         "app.db.documents",

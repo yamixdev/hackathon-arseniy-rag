@@ -16,6 +16,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--documents-dir", type=Path, default=os.environ.get("RAG_DOCUMENTS_PATH") or None
     )
+    parser.add_argument("--corpus-id", default=os.environ.get("RAG_CORPUS_ID", "default"))
     parser.add_argument("--visibility", default=os.environ.get("RAG_DOCUMENT_VISIBILITY", "shared"))
     parser.add_argument(
         "--manifest", type=Path, default=os.environ.get("RAG_CORPUS_MANIFEST") or None
@@ -34,8 +35,8 @@ def main(argv: list[str] | None = None) -> None:
     settings = Settings()
     try:
         if args.documents_dir is not None:
+            from app.bootstrap.ingestion import ingest_directory
             from app.parsing.converter import ConversionOptions
-            from app.parsing.ingestion import ingest_directory
 
             print(f"Preparing corpus from {args.documents_dir} before API startup", flush=True)
             ingest_directory(
@@ -43,6 +44,7 @@ def main(argv: list[str] | None = None) -> None:
                 args.workdir or settings.db_path.parent / "ingestion",
                 settings.db_path,
                 visibility=args.visibility,
+                corpus_id=args.corpus_id,
                 manifest_path=args.manifest,
                 options=ConversionOptions(ocr=args.ocr, force_ocr=args.force_ocr),
                 force=args.force,
@@ -58,7 +60,16 @@ def main(argv: list[str] | None = None) -> None:
     except PackageNotFoundError:
         parser.error("Parsing dependencies are missing; rebuild with --build-arg INSTALL_PARSING=1")
     except (OSError, ValueError, KeyError) as exc:
-        parser.error(str(exc))
+        from app.db.database import Database
+        from app.db.knowledge import Knowledge
+
+        if (
+            args.prepare_only
+            or not settings.db_path.is_file()
+            or not Knowledge(Database(settings.db_path)).stats(args.corpus_id)["chunks"]
+        ):
+            parser.error(str(exc))
+        print("Import failed. Serving last published index.", flush=True)
     if args.prepare_only:
         return
     command = args.command or DEFAULT_COMMAND

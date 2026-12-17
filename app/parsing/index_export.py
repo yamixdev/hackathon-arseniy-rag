@@ -61,13 +61,19 @@ def chunks_from_blocks(
     split_text("", size, overlap)
     chunks = []
     pending = []
+    refs: list[str] = []
     location = (None, None)
 
     def flush() -> None:
         """Emit accumulated text without crossing source boundaries."""
         for text in split_text("\n\n".join(pending), size, overlap):
-            chunks.append(IndexedChunk(text=text, page=location[0], section=location[1]))
+            chunks.append(
+                IndexedChunk(
+                    text=text, page=location[0], section=location[1], locator=",".join(refs) or None
+                )
+            )
         pending.clear()
+        refs.clear()
 
     for block in blocks:
         key = (block["page"], block["section"])
@@ -76,10 +82,12 @@ def chunks_from_blocks(
             location = key
         if block["kind"] == "table":
             chunks.extend(
-                IndexedChunk(text=text, page=key[0], section=key[1])
+                IndexedChunk(text=text, page=key[0], section=key[1], locator=block.get("ref"))
                 for text in split_table(block["text"], size)
             )
         else:
+            if block.get("ref"):
+                refs.append(block["ref"])
             pending.append(block["text"])
     flush()
     return chunks
@@ -99,7 +107,12 @@ def export_documents(
         # IDs are artifact directory names; reject paths supplied through edited manifests.
         if Path(identity).name != identity or identity in {".", ".."}:
             raise ValueError(f"Invalid document ID: {identity}")
-        directory = converted / identity
+        import hashlib
+
+        artifact_id = "kb-" + hashlib.sha256(entry["source_path"].encode("utf-8")).hexdigest()[:20]
+        directory = converted / artifact_id
+        if not directory.exists():
+            directory = converted / identity
         metadata = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))
         source = (source_root / entry["source_path"]).resolve()
         if not source.is_relative_to(source_root.resolve()):
@@ -119,6 +132,10 @@ def export_documents(
         documents.append(
             IndexedDocument(
                 id=identity,
+                owner=entry.get("owner"),
+                valid_from=entry.get("valid_from"),
+                valid_to=entry.get("valid_to"),
+                content_hash=entry["sha256"],
                 title=entry["title"],
                 source_path=entry["source_path"],
                 doc_type=entry["doc_type"],

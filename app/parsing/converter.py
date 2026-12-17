@@ -41,6 +41,7 @@ def make_converter(options: ConversionOptions):
         PdfPipelineOptions,
         RapidOcrOptions,
         TableFormerMode,
+        TableStructureOptions,
         TesseractCliOcrOptions,
     )
     from docling.document_converter import DocumentConverter, PdfFormatOption
@@ -50,7 +51,7 @@ def make_converter(options: ConversionOptions):
     pipeline = PdfPipelineOptions(
         do_ocr=options.ocr != "none", do_table_structure=True, generate_parsed_pages=True
     )
-    pipeline.table_structure_options.mode = TableFormerMode.ACCURATE
+    pipeline.table_structure_options = TableStructureOptions(mode=TableFormerMode.ACCURATE)
     mode = OcrMode.FULL_PAGE if options.force_ocr else OcrMode.DEFAULT
     if options.ocr == "rapidocr":
         rapidocr_params = {}

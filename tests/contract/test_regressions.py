@@ -9,10 +9,10 @@ from openpyxl import Workbook
 from pydantic import SecretStr, ValidationError
 
 from app.bootstrap.config import Settings
+from app.bootstrap.ingestion import ingest_directory
 from app.db.database import Database
 from app.db.documents import Documents
 from app.main import create_app
-from app.parsing.ingestion import ingest_directory
 from app.parsing.inventory import build_manifest, write_json
 from app.schemas.documents import IndexedChunk, IndexedDocument
 
@@ -153,3 +153,12 @@ def test_long_evidence(chat):
     answer = client.post("/api/ask", json={"question": "альбатрос"}).json()
     assert "альбатрос" in calls[0]["fragments"][0]["text"]
     assert "альбатрос" in answer["sources"][0]["snippet"]
+
+
+def test_markdown_headings_remain_searchable(chat):
+    """A heading can carry the entire meaning of a short Markdown document."""
+    client, docs, _ = chat
+    response = client.post("/api/documents", files={"file": ("note.md", "# Калибровка")})
+    assert response.status_code == 202
+    assert docs.get(response.json()["doc_id"])["status"] == "indexed"
+    assert client.get("/api/search", params={"q": "Калибровка"}).json()["items"]

@@ -65,7 +65,17 @@ def build_manifest(
         try:
             record = inspect_source(path, root)
             old = old_records.get(record["source_path"], {})
-            for field in ("id", "title", "doc_type", "visibility", "doc_date", "counterparty"):
+            for field in (
+                "id",
+                "owner",
+                "valid_from",
+                "valid_to",
+                "title",
+                "doc_type",
+                "visibility",
+                "doc_date",
+                "counterparty",
+            ):
                 if field in old:
                     record[field] = old[field]
             if old.get("sha256") == record["sha256"] and "verified_blank_pages" in old:

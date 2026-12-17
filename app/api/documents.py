@@ -1,5 +1,4 @@
 import logging
-from io import BytesIO
 from pathlib import PurePosixPath
 from sqlite3 import Error as SQLiteError
 from threading import Lock
@@ -7,10 +6,9 @@ from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, Query, Request, UploadFile
-from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
-from app.db.documents import Documents, text_chunks
+from app.db.documents import Documents
 from app.domain.access import parse_visibility
 from app.presentation.errors import ApiError
 from app.schemas.ask import CompanyId, CorpusId
@@ -55,26 +53,11 @@ class ReindexTask:
             self.status = status
 
 
-def _index_upload(documents: Documents, doc_id: str, text: str | None, raw: bytes) -> None:
+def _index_upload(
+    parse_upload, documents: Documents, doc_id: str, text: str | None, raw: bytes
+) -> None:
     try:
-        if text is not None:
-            chunks = text_chunks(text)
-            pages = None
-        else:
-            reader = PdfReader(BytesIO(raw))
-            pages = len(reader.pages)
-            if pages > MAX_PDF_PAGES:
-                raise ValueError("Too many PDF pages")
-            chunks = []
-            text_size = 0
-            for number, page in enumerate(reader.pages, 1):
-                page_text = page.extract_text()
-                text_size += len(page_text)
-                if text_size > MAX_PDF_TEXT:
-                    raise ValueError("PDF text limit exceeded")
-                chunks.extend(text_chunks(page_text, page=number))
-        if not chunks:
-            raise ValueError("Document has no text to index")
+        chunks, pages = parse_upload("source.pdf" if text is None else "source.txt", raw)
         documents.finish_upload(doc_id, chunks, pages)
     except (PyPdfError, SQLiteError, ValueError, TypeError) as error:
         logger.warning("Document indexing failed (%s)", type(error).__name__)
@@ -133,7 +116,7 @@ def upload_document(
     documents = request.app.state.documents
     doc_id = uuid4().hex
     documents.queue_upload(doc_id, filename, company_ids)
-    tasks.add_task(_index_upload, documents, doc_id, text, raw)
+    tasks.add_task(_index_upload, request.app.state.parse_upload, documents, doc_id, text, raw)
     return {"doc_id": doc_id, "status": "indexing"}
 
 

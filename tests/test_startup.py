@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 
 from app.bootstrap.config import Settings
+from app.bootstrap.ingestion import ingest_directory
 from app.db.database import Database
 from app.db.knowledge import Knowledge
-from app.parsing.ingestion import ingest_directory
 from app.parsing.inventory import source_record, write_json
 from scripts import start
 
@@ -47,7 +47,7 @@ def test_source_preparation_precedes_server_and_overrides_demo(startup_settings,
     monkeypatch.setenv("RAG_DOCUMENT_VISIBILITY", "mielta,smartagro")
     monkeypatch.setenv("RAG_DEMO", "1")
     monkeypatch.setattr(
-        "app.parsing.ingestion.ingest_directory",
+        "app.bootstrap.ingestion.ingest_directory",
         lambda source, workdir, db, **kwargs: calls.append(("prepare", str(source), kwargs)),
     )
     monkeypatch.setattr(start.os, "execvp", lambda exe, cmd: calls.append(("exec", cmd)))
@@ -149,7 +149,7 @@ def test_partial_conversion_leaves_existing_database_unchanged(office_corpus, mo
     ingest_directory(source, state, db)
     before = Knowledge(Database(db)).stats()
     monkeypatch.setattr(
-        "app.parsing.ingestion.CorpusConverter.convert",
+        "app.bootstrap.ingestion.CorpusConverter.convert",
         lambda *args, **kwargs: {"status": "partial_success", "cached": False},
     )
     with pytest.raises(ValueError, match="conversion is incomplete"):
@@ -230,7 +230,7 @@ def test_company_subfolders_and_manifest_override(tmp_path):
 
 
 def test_shared_visibility_cannot_be_combined_with_a_company():
-    from app.parsing.ingestion import parse_visibility
+    from app.bootstrap.ingestion import parse_visibility
 
     with pytest.raises(ValueError, match="shared"):
         parse_visibility("shared,mielta")

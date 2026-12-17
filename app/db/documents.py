@@ -1,5 +1,4 @@
 import json
-import re
 import sqlite3
 from pathlib import PurePosixPath
 
@@ -159,32 +158,3 @@ class Documents(Catalog):
     def rebuild_search(self) -> None:
         with self.db.connect() as db:
             db.execute("INSERT INTO chunks_fts (chunks_fts) VALUES ('rebuild')")
-
-
-HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$")
-
-
-def text_chunks(text: str, page: int | None = None) -> list[IndexedChunk]:
-    chunks = []
-
-    def append_section(lines: list[str], title: str | None) -> None:
-        words = " ".join(lines).split()
-        for start in range(0, len(words), 250):
-            chunks.append(
-                IndexedChunk(text=" ".join(words[start : start + 280]), section=title, page=page)
-            )
-            if start + 280 >= len(words):
-                break
-
-    section = None
-    lines = []
-    for line in text.splitlines():
-        heading = HEADING.match(line)
-        if heading:
-            append_section(lines, section)
-            section = heading[1][:500]
-            lines = []
-        else:
-            lines.append(line)
-    append_section(lines, section)
-    return chunks

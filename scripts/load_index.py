@@ -15,6 +15,7 @@ def main() -> None:
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--demo", action="store_true", help="Загрузить синтетические документы")
     source.add_argument("--file", type=Path, help="JSON-массив документов с фрагментами")
+    parser.add_argument("--corpus-id", default="default")
     parser.add_argument("--db-path", type=Path)
     parser.add_argument("--if-empty", action="store_true", help="Загрузить только в пустую базу")
     args = parser.parse_args()
@@ -30,7 +31,9 @@ def main() -> None:
         parser.error("Идентификаторы документов внутри файла должны быть уникальными.")
     database = Database(args.db_path or settings.db_path)
     database.initialize()
-    count = Documents(database).import_documents(documents, if_empty=args.if_empty or args.demo)
+    count = Documents(database).import_documents(
+        documents, if_empty=args.if_empty or args.demo, corpus_id=args.corpus_id
+    )
     print(f"Загружено документов: {count}")
 
 

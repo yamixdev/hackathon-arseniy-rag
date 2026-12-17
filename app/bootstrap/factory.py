@@ -21,6 +21,7 @@ from app.db.knowledge import Knowledge, terms
 from app.infrastructure.ai.llm import LLMClient
 from app.infrastructure.ai.prompts import SYSTEM_PROMPT
 from app.infrastructure.cache.answers import SQLiteAnswerCache
+from app.parsing.uploads import parse_upload
 from app.presentation.errors import ApiError, error_response, handle_api_error, handle_validation
 
 
@@ -40,6 +41,7 @@ def create_app(
             app.state.knowledge = Knowledge(database)
             app.state.documents = Documents(database)
             app.state.reindex = ReindexTask()
+            app.state.parse_upload = parse_upload
             app.state.llm = LLMClient(settings, client)
             app.state.answers = AnswerQuestion(
                 app.state.knowledge,

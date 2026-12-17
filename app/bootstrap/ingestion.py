@@ -4,9 +4,12 @@ import json
 import time
 from pathlib import Path
 
+from app.application.ingestion import prepare_batch
 from app.db.database import Database
 from app.db.documents import Documents
 from app.domain.access import parse_visibility
+from app.domain.documents import corpus
+from app.infrastructure.storage.originals import Originals
 from app.parsing.converter import ConversionOptions, CorpusConverter
 from app.parsing.index_export import export_documents
 from app.parsing.inventory import build_manifest, write_json
@@ -17,6 +20,7 @@ def ingest_directory(
     workdir: Path,
     db_path: Path,
     *,
+    corpus_id: str = "default",
     visibility: str = "shared",
     manifest_path: Path | None = None,
     options: ConversionOptions | None = None,
@@ -26,6 +30,8 @@ def ingest_directory(
     started = time.monotonic()
     source = source.resolve()
     workdir = workdir.resolve()
+    if corpus_id != "default":
+        workdir = workdir / "corpora" / corpus(corpus_id)
     if not source.is_dir():
         raise ValueError(f"Documents directory does not exist: {source}")
     if workdir.is_relative_to(source) or source.is_relative_to(workdir):
@@ -46,41 +52,31 @@ def ingest_directory(
     write_json(state_manifest, manifest)
     if manifest["errors"] or not manifest["documents"]:
         raise ValueError(f"Empty or unreadable corpus; inspect {state_manifest}")
-    # Validate metadata before loading potentially expensive OCR models.
-    for entry in manifest["documents"]:
-        parse_visibility(",".join(entry["visibility"]))
     converter = CorpusConverter(workdir / "converted", options or ConversionOptions())
-    results = []
-    for entry in manifest["documents"]:
-        try:
-            result = converter.convert(
-                source / entry["source_path"],
-                source,
-                force=force,
-                verified_blank_pages=tuple(entry.get("verified_blank_pages", [])),
-            )
-            print(
-                f"{entry['source_path']}: {result['status']}; cached={result['cached']}",
-                flush=True,
-            )
-        except Exception as exc:  # noqa: BLE001 - report the batch before refusing its import
-            result = {"source_path": entry["source_path"], "status": "error", "error": str(exc)}
-            print(f"{entry['source_path']}: error: {exc}", flush=True)
-        results.append(result)
-    report = {
-        "documents": results,
-        "elapsed_seconds": round(time.monotonic() - started, 3),
-    }
-    write_json(workdir / "converted" / "report.json", report)
-    if any(item["status"] != "success" for item in results):
-        raise ValueError(
-            f"Corpus conversion is incomplete; inspect {workdir / 'converted/report.json'}"
+
+    def convert(entry: dict) -> dict:
+        return converter.convert(
+            source / entry["source_path"],
+            source,
+            force=force,
+            verified_blank_pages=tuple(entry.get("verified_blank_pages", [])),
         )
+
+    results = prepare_batch(
+        manifest["documents"],
+        convert,
+        lambda data: write_json(workdir / "converted" / "report.json", data),
+    )
     documents = export_documents(manifest, workdir / "converted", source)
     write_json(workdir / "index.json", [document.model_dump(mode="json") for document in documents])
+    originals = Originals(db_path)
+    for doc in documents:
+        originals.put((source / doc.source_path).read_bytes(), doc.content_hash)
     database = Database(db_path)
     database.initialize()
-    count = Documents(database).import_documents(documents, if_empty=False, source_root=str(source))
+    count = Documents(database).import_documents(
+        documents, if_empty=False, source_root=str(source), corpus_id=corpus_id
+    )
     write_json(reviewed, manifest)
     summary = {
         "documents": count,
