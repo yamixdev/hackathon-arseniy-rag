@@ -110,3 +110,18 @@ def test_comparison_does_not_depend_on_company_order(chat):
         assert response.status_code == 200
         statuses.append(response.json()["status"])
     assert statuses[0] == statuses[1]
+
+
+def test_prompt_excludes_rejected_fragment(chat):
+    """Rejected candidates cannot be used as evidence in the outgoing prompt."""
+    client, docs, calls = chat
+    query = "Тариф абонентского обслуживания терминала"
+    docs.import_documents(
+        [
+            doc("full", query + " 550 рублей", ["mielta"]),
+            doc("partial", "Тариф другой услуги", ["smartagro"]),
+        ],
+        if_empty=False,
+    )
+    assert client.post("/api/ask", json={"question": query}).status_code == 200
+    assert [f["company"] for f in calls[0]["fragments"]] == ["mielta"]

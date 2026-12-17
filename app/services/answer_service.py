@@ -173,7 +173,7 @@ class AnswerService:
                 )
             return extract(relevant, "В документах найдены следующие фрагменты.")
 
-        key = None if evaluation else self._cache_key(normalized, company, history, fragments)
+        key = None if evaluation else self._cache_key(normalized, company, history, relevant)
         cached = self.knowledge.get_cached(key) if key else None
         if cached is not None:
             return Answer.model_validate_json(cached)
@@ -191,10 +191,10 @@ class AnswerService:
                         "page": fragment.page,
                         "text": excerpt(fragment.text, MAX_FRAGMENT),
                     }
-                    for number, fragment in enumerate(fragments, 1)
+                    for number, fragment in enumerate(relevant, 1)
                 ],
             )
-            answer = render(self.llm.generate(messages, evaluation=evaluation), fragments)
+            answer = render(self.llm.generate(messages, evaluation=evaluation), relevant)
         except LLMError as error:
             logger.warning("LLM fallback (%s)", type(error).__name__)
             message = "Модель недоступна. Ниже фрагменты из документов."
