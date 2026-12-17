@@ -22,7 +22,7 @@ from app.application.ports import AnswerCache, Generator, Reranker, Retriever
 from app.application.retrieval import PreserveOrder, build_evidence
 from app.application.validation import extract, no_answer, render
 from app.domain.access import COMPANIES
-from app.domain.evidence import EvidenceSet
+from app.domain.evidence import EvidenceSet, Fragment
 
 logger = logging.getLogger(__name__)
 type Tokenizer = Callable[[str], list[str]]
@@ -50,6 +50,7 @@ class AnswerQuestion:
         retriever: Retriever,
         *,
         tokenize: Tokenizer,
+        trace: Callable[[list[Fragment], EvidenceSet], None] | None = None,
         event: Callable[..., None] | None = None,
         generator: Generator | None = None,
         cache: AnswerCache | None = None,
@@ -59,6 +60,7 @@ class AnswerQuestion:
         namespace: str = "",
         require_model: bool = False,
     ) -> None:
+        self.trace = trace
         self.event = event
         self.search = retriever
         self.tokenize = tokenize
@@ -106,6 +108,8 @@ class AnswerQuestion:
             request.top_k or self.top_k,
             historical=request.as_of is not None,
         )
+        if self.trace:
+            self.trace(hits, evidence)
         if self.event:
             self.event(
                 "retrieval",
