@@ -38,11 +38,16 @@ def discover(source: Path) -> list[Path]:
     )
 
 
+def artifact_id(relative: str) -> str:
+    """Conversion artifacts use the source path, independent of reviewed logical IDs."""
+    return "kb-" + hashlib.sha256(relative.encode("utf-8")).hexdigest()[:20]
+
+
 def source_record(path: Path, root: Path) -> dict:
     """Build stable path-based identity and leave visibility explicitly unassigned."""
     relative = path.relative_to(root).as_posix()
     return {
-        "id": "kb-" + hashlib.sha256(relative.encode("utf-8")).hexdigest()[:20],
+        "id": artifact_id(relative),
         "source_path": relative,
         "title": path.stem,
         "doc_type": "other",

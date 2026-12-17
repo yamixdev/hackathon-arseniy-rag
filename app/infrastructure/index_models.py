@@ -22,7 +22,7 @@ class IndexedDocument(BaseModel):
     owner: CompanyId | None = None
     valid_from: date | None = None
     valid_to: date | None = None
-    content_hash: str | None = None
+    content_hash: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     doc_type: DocumentType = "other"
     visibility: list[CompanyId | Literal["shared"]] = Field(min_length=1)
     pages: int | None = Field(default=None, ge=1)

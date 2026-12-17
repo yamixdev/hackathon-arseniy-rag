@@ -18,9 +18,22 @@ class Documents(Catalog):
         }
         document = key(doc_id, corpus_id)
         with self.db.transaction() as db:
+            if action == "purge":
+                db.execute(
+                    """INSERT OR IGNORE INTO garbage SELECT content_hash FROM revisions
+                    WHERE doc_id=? AND content_hash IS NOT NULL AND EXISTS(
+                    SELECT 1 FROM documents WHERE id=? AND deleted=1)
+                    UNION SELECT content_hash FROM documents WHERE id=? AND deleted=1 AND content_hash IS NOT NULL""",
+                    (document, document, document),
+                )
             if not db.execute(statements[action], (document,)).rowcount:
                 return False
             db.execute("INSERT INTO document_events(doc_id,action) VALUES(?,?)", (document, action))
+            if action == "purge":
+                db.execute(
+                    "DELETE FROM jobs WHERE id=? AND kind='upload' AND json_extract(payload,'$.corpus_id')=?",
+                    (doc_id, corpus_id),
+                )
             db.execute("DELETE FROM answers")
             return True
 
@@ -31,7 +44,26 @@ class Documents(Catalog):
         return self._change(doc_id, corpus_id, "restore")
 
     def purge(self, doc_id: str, corpus_id: str = "default") -> bool:
-        return self._change(doc_id, corpus_id, "purge")
+        changed = self._change(doc_id, corpus_id, "purge")
+        self.collect()
+        return changed
+
+    def collect(self) -> None:
+        """Retry offline blob removal only after the last reference is gone."""
+        from app.infrastructure.storage.originals import Originals
+
+        originals = Originals(self.db.path)
+        with self.db.transaction() as db:
+            for row in db.execute("SELECT digest FROM garbage").fetchall():
+                digest = row[0]
+                referenced = db.execute(
+                    """SELECT 1 FROM documents WHERE content_hash=?
+                  UNION ALL SELECT 1 FROM revisions WHERE content_hash=? LIMIT 1""",
+                    (digest, digest),
+                ).fetchone()
+                if not referenced:
+                    originals.path(digest).unlink(missing_ok=True)
+                db.execute("DELETE FROM garbage WHERE digest=?", (digest,))
 
     def queue_upload(
         self, doc_id: str, filename: str, visibility: list[str], corpus_id: str, digest: str
@@ -52,7 +84,7 @@ class Documents(Catalog):
             )
             payload = {"filename": filename, "digest": digest, "corpus_id": corpus_id}
             db.execute(
-                "INSERT INTO jobs(id,kind,payload,state) VALUES(?,'upload',?,'queued')",
+                "INSERT INTO jobs(id,kind,payload,state) VALUES(?,'upload',?,'pending')",
                 (doc_id, json.dumps(payload)),
             )
 

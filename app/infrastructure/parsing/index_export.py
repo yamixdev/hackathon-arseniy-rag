@@ -5,7 +5,7 @@ from pathlib import Path
 
 from app.infrastructure.index_models import IndexedChunk, IndexedDocument
 from app.infrastructure.parsing.converter import ARTIFACTS
-from app.infrastructure.parsing.inventory import file_hash
+from app.infrastructure.parsing.inventory import artifact_id, file_hash
 
 
 def split_text(text: str, size: int, overlap: int) -> list[str]:
@@ -107,10 +107,7 @@ def export_documents(
         # IDs are artifact directory names; reject paths supplied through edited manifests.
         if Path(identity).name != identity or identity in {".", ".."}:
             raise ValueError(f"Invalid document ID: {identity}")
-        import hashlib
-
-        artifact_id = "kb-" + hashlib.sha256(entry["source_path"].encode("utf-8")).hexdigest()[:20]
-        directory = converted / artifact_id
+        directory = converted / artifact_id(entry["source_path"])
         if not directory.exists():
             directory = converted / identity
         metadata = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))

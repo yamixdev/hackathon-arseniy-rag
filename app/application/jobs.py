@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from time import monotonic
 from typing import Protocol
 from uuid import uuid4
 
@@ -28,7 +29,7 @@ class JobStore(Protocol):
     def schedule(self, task_id: str) -> None: ...
     def pending(self) -> list[str]: ...
     def claim(self, task_id: str) -> Job | None: ...
-    def finish(self, job: Job, success: bool) -> None: ...
+    def finish(self, job: Job, error: str | None) -> None: ...
     def status(self, task_id: str) -> str: ...
 
 
@@ -74,7 +75,6 @@ class Jobs:
             self.run(task_id)
 
     def run(self, task_id: str) -> None:
-        from time import monotonic
 
         job = self.store.claim(task_id)
         if not job:
@@ -87,7 +87,7 @@ class Jobs:
             self.handlers[job.kind](job)
         except Exception as exc:  # noqa: BLE001 - mark even unexpected failures terminal
             error = type(exc).__name__
-        self.store.finish(job, error is None)
+        self.store.finish(job, error)
         self.event(
             "job_finished",
             job_id=job.id,

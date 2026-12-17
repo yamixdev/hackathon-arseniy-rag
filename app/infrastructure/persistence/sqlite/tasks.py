@@ -19,7 +19,7 @@ class SQLiteJobs:
         try:
             with self.db.transaction() as conn:
                 conn.execute(
-                    "INSERT INTO jobs(id,kind,payload,state) VALUES(?,'reindex','{}','queued')",
+                    "INSERT INTO jobs(id,kind,payload,state) VALUES(?,'reindex','{}','pending')",
                     (task_id,),
                 )
         except sqlite3.IntegrityError as exc:
@@ -27,23 +27,26 @@ class SQLiteJobs:
 
     def pending(self) -> list[str]:
         with self.db.transaction() as conn:
-            conn.execute("UPDATE jobs SET state='queued' WHERE state='running'")
+            conn.execute("UPDATE jobs SET state='retrying' WHERE state='running'")
             return [
                 r[0]
-                for r in conn.execute("SELECT id FROM jobs WHERE state='queued' ORDER BY rowid")
+                for r in conn.execute(
+                    "SELECT id FROM jobs WHERE state IN ('pending','retrying') ORDER BY rowid"
+                )
             ]
 
     def claim(self, task_id: str) -> Job | None:
         with self.db.transaction() as conn:
             row = conn.execute(
                 """UPDATE jobs SET state='running',attempts=attempts+1,updated_at=CURRENT_TIMESTAMP
-                WHERE id=? AND state='queued' RETURNING kind,payload,attempts""",
+                WHERE id=? AND state IN ('pending','retrying') RETURNING kind,payload,attempts""",
                 (task_id,),
             ).fetchone()
             return Job(task_id, row[0], json.loads(row[1]), row[2]) if row else None
 
-    def finish(self, job: Job, success: bool) -> None:
+    def finish(self, job: Job, error: str | None) -> None:
         with self.db.transaction() as conn:
+            success = error is None
             if job.kind == "upload":
                 document = key(job.id, job.payload["corpus_id"])
                 row = conn.execute(
@@ -56,8 +59,13 @@ class SQLiteJobs:
                         (document,),
                     )
             conn.execute(
-                "UPDATE jobs SET state=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
-                ("completed" if success else "error", job.id),
+                "UPDATE jobs SET state=?,progress=?,error_code=?,finished_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                (
+                    "succeeded" if success else "failed",
+                    100 if success else 0,
+                    None if success else error,
+                    job.id,
+                ),
             )
 
     def status(self, task_id: str) -> str:
@@ -67,7 +75,9 @@ class SQLiteJobs:
             ).fetchone()
         if not row:
             raise MissingJob("Задача переиндексации не найдена.")
-        return "started" if row[0] in {"queued", "running"} else row[0]
+        return {"succeeded": "completed", "failed": "error", "cancelled": "error"}.get(
+            row[0], "started"
+        )
 
 
 _runs = TypeAdapter(EvaluationRun)

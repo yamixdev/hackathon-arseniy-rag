@@ -55,3 +55,59 @@ def test_unexpected_failures_do_not_stick(tmp_path, monkeypatch):
             wait_for(client, "/api/reindex/" + task["task_id"], {"error"})
         task = client.post("/api/reindex").json()
         wait_for(client, "/api/reindex/" + task["task_id"], {"completed"})
+
+
+def test_replay_after_commit_and_shared_original(tmp_path):
+    import hashlib
+
+    from app.infrastructure.persistence.sqlite.database import Database
+    from app.infrastructure.persistence.sqlite.documents import Documents
+    from app.infrastructure.storage.originals import Originals
+
+    settings = Settings(db_path=tmp_path / "replay.db")
+    app = create_app(settings)
+    raw = b"same content"
+    blob = Originals(settings.db_path).path(hashlib.sha256(raw).hexdigest())
+    with TestClient(app):
+        jobs = app.state.jobs
+        first = jobs.upload("one.txt", raw, ["shared"], "default")
+        job = jobs.store.claim(first)
+        jobs.handlers["upload"](job)
+        second = jobs.upload("two.txt", raw, ["mielta"], "default")
+        jobs.run(second)
+    with TestClient(create_app(settings)) as client:
+        wait_for(client, "/api/documents/" + first, {"indexed"})
+    db = Database(settings.db_path)
+    with db.connect() as conn:
+        assert conn.execute("select count(*) from chunks").fetchone()[0] == 2
+        assert conn.execute("select count(*) from revisions").fetchone()[0] == 2
+        assert conn.execute("select attempts from jobs where id=?", (first,)).fetchone()[0] == 2
+    docs = Documents(db)
+    assert docs.delete(first) and docs.purge(first)
+    assert blob.read_bytes() == raw
+    assert docs.delete(second) and docs.purge(second)
+    assert not blob.exists()
+
+
+def test_liveness_during_processing(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    app = create_app(Settings(db_path=tmp_path / "live.db"))
+    started, release = Event(), Event()
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as pool:
+        original = app.state.jobs.handlers["upload"]
+
+        def slow(job):
+            started.set()
+            assert release.wait(5)
+            original(job)
+
+        monkeypatch.setitem(app.state.jobs.handlers, "upload", slow)
+        submitted = pool.submit(client.post, "/api/documents", files={"file": ("a.txt", b"sensor")})
+        try:
+            assert started.wait(5)
+            assert client.get("/api/health").json()["process"] == "alive"
+        finally:
+            release.set()
+        assert submitted.result(timeout=5).status_code == 202
