@@ -125,3 +125,12 @@ def test_prompt_excludes_rejected_fragment(chat):
     )
     assert client.post("/api/ask", json={"question": query}).status_code == 200
     assert [f["company"] for f in calls[0]["fragments"]] == ["mielta"]
+
+
+def test_answer_cache_preserves_command_case(chat):
+    """A command differing only by case may have a different meaning."""
+    client, docs, calls = chat
+    docs.import_documents([doc("one", "Макрос CODE и code различаются")], if_empty=False)
+    for query in ["Макрос CODE", "Макрос code"]:
+        assert client.post("/api/ask", json={"question": query}).status_code == 200
+    assert [call["question"] for call in calls] == ["Макрос CODE", "Макрос code"]

@@ -243,7 +243,7 @@ class AnswerService:
     ) -> str:
         data = (
             SYSTEM_PROMPT,
-            question.casefold(),
+            question if re.search("[a-zA-Z]", question) else question.casefold(),
             company,
             history,
             self.settings.llm_base_url,
