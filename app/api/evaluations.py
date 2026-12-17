@@ -6,8 +6,8 @@ from urllib.parse import quote
 from fastapi import APIRouter, BackgroundTasks, File, Request, UploadFile
 from fastapi.responses import Response
 
-from app.api.errors import ApiError
-from app.services.evaluation import load_questions
+from app.presentation.errors import ApiError
+from app.presentation.questions import load_questions
 
 router = APIRouter(prefix="/api/evaluations", tags=["evaluation"])
 MAX_UPLOAD = 2 * 1024 * 1024

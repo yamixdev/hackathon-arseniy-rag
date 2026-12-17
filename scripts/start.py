@@ -5,7 +5,7 @@ import os
 from importlib.metadata import PackageNotFoundError
 from pathlib import Path
 
-from app.config import Settings
+from app.bootstrap.config import Settings
 
 DEFAULT_COMMAND = ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 

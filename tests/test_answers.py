@@ -4,14 +4,15 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.ai.llm import Generation, LLMInvalidResponse
-from app.config import Settings
+from app.application.errors import LLMInvalidResponse
+from app.application.models import Generation
+from app.application.validation import render
+from app.bootstrap.config import Settings
 from app.db.database import Database
 from app.db.demo import DEMO_DOCUMENTS
 from app.db.documents import Documents
 from app.db.knowledge import Fragment
 from app.main import create_app
-from app.services.answer_service import render
 
 QUESTION = "Какие тарифы на абонентское обслуживание?"
 
@@ -141,7 +142,7 @@ def test_provider_response_uses_stored_sources_and_cache(settings):
 
 @pytest.mark.parametrize("failure", ["timeout", "rate_limit", "invalid_citation", "unauthorized"])
 def test_failed_generation_degrades_to_grounded_excerpt(settings, failure, monkeypatch, caplog):
-    monkeypatch.setattr("app.ai.llm.sleep", lambda _: None)
+
     calls = []
 
     def provider(request):

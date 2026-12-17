@@ -1,12 +1,13 @@
 import json
 import re
 from collections import Counter
-from dataclasses import dataclass
+from datetime import date
 
 import snowballstemmer
 
 from app.db.database import Database
-from app.domain.access import COMPANIES, COMPANY_IDS
+from app.domain.access import COMPANIES, COMPANY_IDS, SearchScope
+from app.domain.evidence import Fragment
 
 WORDS = re.compile(r"[a-zа-я0-9]+")
 STOP_WORDS = frozenset(
@@ -91,20 +92,7 @@ VISIBLE = f"""EXISTS (
 )"""
 
 
-@dataclass(frozen=True)
-class Fragment:
-    chunk_id: int
-    doc_id: str
-    doc_title: str
-    company: str
-    doc_type: str
-    page: int | None
-    section: str | None
-    text: str
-    score: float
-    coverage: float
-    visibility: tuple[str, ...] = ()
-    owner: str | None = None
+DEFAULT_SCOPE = SearchScope()
 
 
 class Knowledge:
@@ -139,7 +127,15 @@ class Knowledge:
             for company_id, name, kind in COMPANIES
         ]
 
-    def search(self, query: str, company: str | None = None, k: int = 8) -> list[Fragment]:
+    def search(
+        self,
+        query: str,
+        company: str | None = None,
+        k: int = 8,
+        *,
+        scope: SearchScope = DEFAULT_SCOPE,
+        as_of: date | None = None,
+    ) -> list[Fragment]:
         query_terms = set(terms(query))
         if not query_terms:
             return []
@@ -191,20 +187,3 @@ class Knowledge:
             if len(fragments) == k:
                 break
         return fragments
-
-    def get_cached(self, cache_key: str) -> str | None:
-        with self.db.connect() as db:
-            row = db.execute(
-                "SELECT payload FROM answers WHERE cache_key = ? AND ts >= datetime('now', '-1 day')",
-                (cache_key,),
-            ).fetchone()
-        return row["payload"] if row else None
-
-    def cache(self, cache_key: str, payload: str) -> None:
-        with self.db.connect() as db:
-            db.execute("DELETE FROM answers WHERE ts < datetime('now', '-1 day')")
-            db.execute(
-                """INSERT INTO answers (cache_key, payload) VALUES (?, ?)
-                ON CONFLICT(cache_key) DO UPDATE SET payload = excluded.payload, ts = CURRENT_TIMESTAMP""",
-                (cache_key, payload),
-            )

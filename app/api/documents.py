@@ -10,9 +10,9 @@ from fastapi import APIRouter, BackgroundTasks, File, Form, Query, Request, Uplo
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
-from app.api.errors import ApiError
 from app.db.documents import Documents, text_chunks
 from app.domain.access import parse_visibility
+from app.presentation.errors import ApiError
 from app.schemas.ask import CompanyId
 from app.schemas.documents import DocumentType
 

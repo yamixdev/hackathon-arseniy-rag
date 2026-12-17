@@ -17,11 +17,13 @@ def error_response(status: int, code: str, message: str) -> JSONResponse:
     )
 
 
-async def handle_api_error(request: Request, error: ApiError) -> JSONResponse:
+async def handle_api_error(request: Request, error: Exception) -> JSONResponse:
+    assert isinstance(error, ApiError)
     return error_response(error.status, error.code, str(error))
 
 
-async def handle_validation(request: Request, error: RequestValidationError) -> JSONResponse:
+async def handle_validation(request: Request, error: Exception) -> JSONResponse:
+    assert isinstance(error, RequestValidationError)
     for issue in error.errors():
         if issue["type"] == "json_invalid":
             return error_response(

@@ -3,7 +3,7 @@ from pathlib import Path
 
 from pydantic import TypeAdapter, ValidationError
 
-from app.config import Settings
+from app.bootstrap.config import Settings
 from app.db.database import Database
 from app.db.demo import DEMO_DOCUMENTS
 from app.db.documents import Documents

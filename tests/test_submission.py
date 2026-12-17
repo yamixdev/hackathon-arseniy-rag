@@ -3,8 +3,8 @@ import json
 import httpx
 from fastapi.testclient import TestClient
 
-from app.ai.llm import LLMTimeout
-from app.config import Settings
+from app.application.errors import LLMTimeout
+from app.bootstrap.config import Settings
 from app.db.database import Database
 from app.db.demo import DEMO_DOCUMENTS
 from app.db.documents import Documents
@@ -90,7 +90,7 @@ def test_batch_preserves_questions_and_continues_after_timeout(tmp_path, monkeyp
     text = "\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
     asked = []
 
-    def answer(payload, *, evaluation=False):
+    async def answer(payload, *, evaluation=False):
         assert evaluation
         assert payload.history == []
         asked.append(payload.question)

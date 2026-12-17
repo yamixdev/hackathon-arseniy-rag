@@ -1,14 +1,15 @@
+from dataclasses import asdict
 from time import perf_counter
 from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, Query, Request
 
-from app.api.errors import ApiError
-from app.config import VERSION
-from app.schemas.ask import AskRequest, AskResponse, CompanyId
+from app.application.models import AskCommand, History
+from app.application.validation import source
+from app.presentation.errors import ApiError
+from app.schemas.ask import AskRequest, AskResponse, CompanyId, Source
 from app.schemas.search import SearchResponse
-from app.services.answer_service import source
 
 router = APIRouter(prefix="/api")
 
@@ -21,7 +22,7 @@ def health(request: Request) -> dict:
     reachable = state.llm.reachable
     return {
         "status": "ok" if stats["chunks"] and configured and reachable is not False else "degraded",
-        "version": VERSION,
+        "version": request.app.version,
         "index": stats,
         "llm": {
             "configured": configured,
@@ -37,11 +38,18 @@ def companies(request: Request) -> dict:
 
 
 @router.post("/ask", response_model=AskResponse)
-def ask(payload: AskRequest, request: Request) -> AskResponse:
+async def ask(payload: AskRequest, request: Request) -> AskResponse:
     started = perf_counter()
-    answer = request.app.state.answers.answer(payload)
+    answer = await request.app.state.answers.answer(
+        AskCommand(
+            payload.question,
+            payload.company,
+            payload.top_k,
+            [History(i.role, i.content) for i in payload.history],
+        )
+    )
     return AskResponse(
-        **answer.model_dump(),
+        **asdict(answer),
         request_id="q_" + uuid4().hex,
         latency_ms=round((perf_counter() - started) * 1000),
     )
@@ -60,4 +68,6 @@ def search(
     fragments = knowledge.search(q, company, top_k)
     if not fragments and not knowledge.stats()["chunks"]:
         raise ApiError(503, "INDEX_NOT_READY", "Загрузите индекс базы знаний или запустите демо.")
-    return SearchResponse(items=[source(number, row) for number, row in enumerate(fragments, 1)])
+    return SearchResponse(
+        items=[Source(**asdict(source(number, row))) for number, row in enumerate(fragments, 1)]
+    )

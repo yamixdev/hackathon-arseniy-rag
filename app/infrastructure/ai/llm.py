@@ -1,38 +1,39 @@
+from asyncio import sleep
 from threading import Lock
-from time import monotonic, sleep
-from typing import Literal
+from time import monotonic
+from typing import Literal, Protocol
 
 import httpx
-from pydantic import BaseModel, Field, ValidationError
-
-from app.config import Settings
+from pydantic import BaseModel, Field, SecretStr, ValidationError
 
 
-class LLMError(Exception):
-    code = "LLM_UNAVAILABLE"
+class Settings(Protocol):
+    """Provider connection parameters supplied at startup."""
+
+    llm_timeout_seconds: float
+    llm_max_retries: int
+    llm_model: str
+    llm_base_url: str
+    llm_api_key: SecretStr
+
+    @property
+    def llm_configured(self) -> bool: ...
 
 
-class LLMConfigError(LLMError):
-    code = "LLM_CONFIG"
+from app.application.errors import (
+    LLMConfigError,
+    LLMError,
+    LLMInvalidResponse,
+    LLMRateLimit,
+    LLMTimeout,
+    LLMUnavailable,
+)
+from app.application.models import Generation
+from app.domain.evidence import EvidenceSet
+from app.infrastructure.ai.prompts import build_messages
 
 
-class LLMTimeout(LLMError):
-    code = "LLM_TIMEOUT"
-
-
-class LLMRateLimit(LLMError):
-    code = "LLM_RATE_LIMIT"
-
-
-class LLMUnavailable(LLMError):
-    code = "LLM_UNAVAILABLE"
-
-
-class LLMInvalidResponse(LLMError):
-    code = "LLM_INVALID_RESPONSE"
-
-
-class Generation(BaseModel):
+class ProviderResponse(BaseModel):
     answer: str = Field(max_length=8000)
     used: list[int] = Field(max_length=8)
     confidence: Literal["high", "medium", "low"]
@@ -40,14 +41,39 @@ class Generation(BaseModel):
 
 
 class LLMClient:
-    def __init__(self, settings: Settings, client: httpx.Client) -> None:
+    def __init__(self, settings: Settings, client: httpx.AsyncClient) -> None:
         self.settings = settings
         self.client = client
         self.reachable: bool | None = None
         self._format_lock = Lock()
         self._json_mode = True
 
-    def generate(self, messages: list[dict[str, str]], *, evaluation: bool = False) -> Generation:
+    async def generate(
+        self,
+        question: str,
+        company: str | None,
+        history: list[str],
+        evidence: EvidenceSet,
+        *,
+        evaluation: bool = False,
+    ) -> Generation:
+        """Map selected evidence to the provider wire format."""
+        messages = build_messages(
+            question,
+            company,
+            history,
+            [
+                {
+                    "id": number,
+                    "document": fragment.doc_title,
+                    "company": fragment.company,
+                    "section": fragment.section,
+                    "page": fragment.page,
+                    "text": fragment.text,
+                }
+                for number, fragment in enumerate(evidence.fragments, 1)
+            ],
+        )
         if not self.settings.llm_configured:
             raise LLMConfigError
         retry_count = 0 if evaluation else self.settings.llm_max_retries
@@ -55,20 +81,20 @@ class LLMClient:
         deadline = monotonic() + timeout if evaluation else None
         for attempt in range(retry_count + 1):
             try:
-                generation = self._request(messages, deadline)
+                generation = await self._request(messages, deadline)
             except LLMError as error:
                 self.reachable = False
                 if isinstance(error, (LLMConfigError, LLMInvalidResponse)):
                     raise
                 if attempt == retry_count:
                     raise
-                sleep(0.3)
+                await sleep(0.3)
             else:
                 self.reachable = True
                 return generation
         raise AssertionError("At least one LLM attempt is required")
 
-    def _request(self, messages: list[dict[str, str]], deadline: float | None) -> Generation:
+    async def _request(self, messages: list[dict[str, str]], deadline: float | None) -> Generation:
         payload = {
             "model": self.settings.llm_model,
             "temperature": 0,
@@ -77,9 +103,9 @@ class LLMClient:
         try:
             with self._format_lock:
                 json_mode = self._json_mode
-            response = self._post(payload, json_mode, deadline)
+            response = await self._post(payload, json_mode, deadline)
             if json_mode and response.status_code in {400, 422}:
-                response = self._post(payload, False, deadline)
+                response = await self._post(payload, False, deadline)
                 if response.is_success:
                     with self._format_lock:
                         self._json_mode = False
@@ -90,7 +116,9 @@ class LLMClient:
             if not response.is_success:
                 raise LLMUnavailable
             message = response.json()["choices"][0]["message"]["content"]
-            return Generation.model_validate_json(message, strict=True)
+            return Generation(
+                **ProviderResponse.model_validate_json(message, strict=True).model_dump()
+            )
         except httpx.InvalidURL as error:
             raise LLMConfigError from error
         except httpx.TimeoutException as error:
@@ -100,13 +128,13 @@ class LLMClient:
         except (ValidationError, ValueError, KeyError, TypeError, IndexError) as error:
             raise LLMInvalidResponse from error
 
-    def _post(self, payload: dict, json_mode: bool, deadline: float | None) -> httpx.Response:
+    async def _post(self, payload: dict, json_mode: bool, deadline: float | None) -> httpx.Response:
         timeout = self.settings.llm_timeout_seconds if deadline is None else deadline - monotonic()
         if timeout <= 0:
             raise LLMTimeout
         if json_mode:
             payload = {**payload, "response_format": {"type": "json_object"}}
-        return self.client.post(
+        return await self.client.post(
             self.settings.llm_base_url.rstrip("/") + "/chat/completions",
             headers={
                 "Authorization": f"Bearer {self.settings.llm_api_key.get_secret_value().strip()}"

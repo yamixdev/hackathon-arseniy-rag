@@ -11,17 +11,17 @@ from pathlib import Path
 # Only exact existing module pairs. No exceptions for new core modules.
 BASELINE = {
     "app.services.answer_service": {
-        "app.ai.llm",
-        "app.ai.prompts",
-        "app.api.errors",
+        "app.infrastructure.ai.llm",
+        "app.infrastructure.ai.prompts",
+        "app.presentation.errors",
         "app.config",
         "app.db.knowledge",
         "app.schemas.ask",
         "sqlite3",
     },
     "app.services.evaluation": {
-        "app.ai.llm",
-        "app.api.errors",
+        "app.infrastructure.ai.llm",
+        "app.presentation.errors",
         "app.schemas.ask",
         "openpyxl",
         "openpyxl.utils.exceptions",

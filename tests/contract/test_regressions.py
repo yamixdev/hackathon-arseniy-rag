@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from openpyxl import Workbook
 from pydantic import SecretStr, ValidationError
 
-from app.config import Settings
+from app.bootstrap.config import Settings
 from app.db.database import Database
 from app.db.documents import Documents
 from app.main import create_app

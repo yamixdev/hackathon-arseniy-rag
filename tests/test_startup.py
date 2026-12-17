@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from app.config import Settings
+from app.bootstrap.config import Settings
 from app.db.database import Database
 from app.db.knowledge import Knowledge
 from app.parsing.ingestion import ingest_directory
