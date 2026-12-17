@@ -36,10 +36,20 @@ class JobStore(Protocol):
     def status(self, task_id: str) -> str: ...
 
 
+@dataclass(frozen=True)
+class Upload:
+    """Immutable upload metadata bound to a verified original."""
+
+    id: str
+    filename: str
+    visibility: tuple[str, ...]
+    corpus_id: str
+    digest: str
+    owner: str | None
+
+
 class UploadStore(Protocol):
-    def queue_upload(
-        self, doc_id: str, filename: str, visibility: list[str], corpus_id: str, digest: str
-    ) -> None: ...
+    def queue_upload(self, upload: Upload) -> None: ...
 
 
 class Jobs:
@@ -59,13 +69,22 @@ class Jobs:
         self.handlers = handlers
         self.event = event
 
-    def upload(self, filename: str, raw: bytes, visibility: list[str], corpus_id: str) -> str:
+    def upload(
+        self,
+        filename: str,
+        raw: bytes,
+        visibility: list[str],
+        corpus_id: str,
+        owner: str | None = None,
+    ) -> str:
         validate_upload(filename, raw)
         corpus(corpus_id)
         visibility = normalize_visibility(visibility)
         digest = self.save(raw)
         doc_id = uuid4().hex
-        self.documents.queue_upload(doc_id, filename, visibility, corpus_id, digest)
+        self.documents.queue_upload(
+            Upload(doc_id, filename, tuple(visibility), corpus_id, digest, owner)
+        )
         return doc_id
 
     def reindex(self) -> dict:

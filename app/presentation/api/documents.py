@@ -41,6 +41,7 @@ def upload_document(
     tasks: BackgroundTasks,
     file: Annotated[UploadFile, File()],
     corpus_id: CorpusId = "default",
+    owner: CompanyId | None = None,
     visibility: Annotated[str, Form(max_length=250)] = "shared",
 ) -> dict:
     filename = PurePosixPath((file.filename or "").replace("\\", "/")).name
@@ -50,7 +51,7 @@ def upload_document(
         raise ApiError(400, "BAD_REQUEST", "Проверьте список компаний в поле visibility.") from exc
     raw = file.file.read(MAX_FILE_SIZE + 1)
     jobs = request.app.state.jobs
-    doc_id = jobs.upload(filename, raw, company_ids, corpus_id)
+    doc_id = jobs.upload(filename, raw, company_ids, corpus_id, owner)
     tasks.add_task(jobs.run, doc_id)
     return {"doc_id": doc_id, "status": "indexing"}
 

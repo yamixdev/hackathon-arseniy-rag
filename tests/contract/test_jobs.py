@@ -111,3 +111,28 @@ def test_liveness_during_processing(tmp_path, monkeypatch):
         finally:
             release.set()
         assert submitted.result(timeout=5).status_code == 202
+
+
+def test_batch_and_repeat_use_selected_corpus_and_date(tmp_path):
+    import json
+
+    settings = Settings(db_path=tmp_path / "scope.db")
+    app = create_app(settings)
+    with TestClient(app) as client:
+        doc = client.post(
+            "/api/documents?corpus_id=north&owner=mielta",
+            files={"file": ("a.txt", b"sensor")},
+            data={"visibility": "smartagro"},
+        ).json()["doc_id"]
+        info = wait_for(client, "/api/documents/" + doc + "?corpus_id=north", {"indexed"})
+        assert info["owner"] == "mielta" and info["visibility"] == ["smartagro"]
+        job = client.post(
+            "/api/evaluations?corpus_id=north&as_of=2025-01-01",
+            files={"file": ("check.jsonl", json.dumps({"id": 1, "question": "sensor"}))},
+        ).json()
+        for attempt in range(2):
+            if attempt:
+                job = client.post("/api/evaluations/" + job["id"] + "/repeat").json()
+            url = "/api/evaluations/" + job["id"]
+            wait_for(client, url, {"completed"})
+            assert client.get(url + "/results").json()["sources_found"] == ["a"]

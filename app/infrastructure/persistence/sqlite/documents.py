@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from pathlib import PurePosixPath
 
 from app.application.documents import Publication, publish_batch
+from app.application.jobs import Upload
 from app.domain.access import restrict
 from app.infrastructure.index_models import IndexedChunk, IndexedDocument
 from app.infrastructure.persistence.sqlite.catalog import Catalog
@@ -71,21 +72,26 @@ class Documents(Catalog):
                     originals.path(digest).unlink(missing_ok=True)
                 db.execute("DELETE FROM garbage WHERE digest=?", (digest,))
 
-    def queue_upload(
-        self, doc_id: str, filename: str, visibility: list[str], corpus_id: str, digest: str
-    ) -> None:
+    def queue_upload(self, upload: Upload) -> None:
+        doc_id, filename, corpus_id, digest = (
+            upload.id,
+            upload.filename,
+            upload.corpus_id,
+            upload.digest,
+        )
         with self.db.transaction() as db:
             db.execute(
-                """INSERT INTO documents(id,logical_id,corpus_id,title,source_path,doc_type,visibility,status,content_hash)
-                VALUES(?,?,?,?,?,'other',?,'indexing',?)""",
+                """INSERT INTO documents(id,logical_id,corpus_id,title,source_path,doc_type,visibility,status,content_hash,owner)
+                VALUES(?,?,?,?,?,'other',?,'indexing',?,?)""",
                 (
                     key(doc_id, corpus_id),
                     doc_id,
                     corpus_id,
                     PurePosixPath(filename).stem,
                     filename,
-                    json.dumps(visibility),
+                    json.dumps(upload.visibility),
                     digest,
+                    upload.owner,
                 ),
             )
             payload = {"filename": filename, "digest": digest, "corpus_id": corpus_id}
@@ -115,6 +121,7 @@ class Documents(Catalog):
                     pages=pages,
                     chunks=chunks,
                     content_hash=row["content_hash"],
+                    owner=row["owner"],
                 )
                 publish(db, key(doc_id, corpus_id), doc)
 

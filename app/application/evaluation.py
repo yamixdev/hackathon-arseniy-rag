@@ -1,6 +1,9 @@
+"""Run questions in order and resume from the last durable row."""
+
 import asyncio
 import logging
 from dataclasses import dataclass, field
+from datetime import date
 from threading import Lock
 from time import perf_counter
 from typing import Literal, Protocol
@@ -9,6 +12,7 @@ from uuid import uuid4
 from app.application.answering import AnswerQuestion
 from app.application.errors import ApplicationError
 from app.application.models import AskCommand
+from app.domain.access import SearchScope
 
 logger = logging.getLogger(__name__)
 RECENT_RUNS = 8
@@ -42,6 +46,8 @@ class EvaluationRow:
 class EvaluationRun:
     id: str
     questions: tuple[EvaluationQuestion, ...]
+    corpus_id: str = "default"
+    as_of: date | None = None
     rows: list[EvaluationRow] = field(default_factory=list)
     state: Literal["running", "completed", "failed"] = "running"
     errors: int = 0
@@ -79,22 +85,27 @@ class Evaluations:
             raise RunNotFound("Прогон не найден.")
         return run
 
-    def start(self, questions: tuple[EvaluationQuestion, ...]) -> dict:
+    def start(
+        self,
+        questions: tuple[EvaluationQuestion, ...],
+        corpus_id: str = "default",
+        as_of: date | None = None,
+    ) -> dict:
         with self._lock:
             if self._active is not None:
                 raise RunBusy("Другой прогон уже выполняется.")
+            run = EvaluationRun(uuid4().hex, questions, corpus_id, as_of)
+            self.store.save(run)
             if len(self._runs) >= RECENT_RUNS:
                 del self._runs[next(iter(self._runs))]
-            run = EvaluationRun(uuid4().hex, questions)
-            self.store.save(run)
             self._runs[run.id] = run
             self._active = run.id
             return run.summary()
 
     def repeat(self, run_id: str) -> dict:
         with self._lock:
-            questions = self._find(run_id).questions
-        return self.start(questions)
+            previous = self._find(run_id)
+        return self.start(previous.questions, previous.corpus_id, previous.as_of)
 
     def status(self, run_id: str) -> dict:
         with self._lock:
@@ -113,7 +124,7 @@ class Evaluations:
             run = self._find(run_id)
         try:
             for question in run.questions[len(run.rows) :]:
-                row = await self._answer(question)
+                row = await self._answer(question, run)
                 with self._lock:
                     run.rows.append(row)
                     run.errors += bool(row.error)
@@ -128,16 +139,20 @@ class Evaluations:
 
     def _complete(self, run: EvaluationRun) -> None:
         with self._lock:
-            run.state = "completed" if len(run.rows) == len(run.questions) else "failed"
+            if run.state != "failed":
+                run.state = "completed"
             self._active = None
             self.store.save(run)
 
-    async def _answer(self, question: EvaluationQuestion) -> EvaluationRow:
+    async def _answer(self, question: EvaluationQuestion, run: EvaluationRun) -> EvaluationRow:
         started = perf_counter()
         text, sources, error_code = "", [], ""
         try:
             answer = await self.answers.answer(
-                AskCommand(question=question.question), evaluation=True
+                AskCommand(
+                    question=question.question, scope=SearchScope(run.corpus_id), as_of=run.as_of
+                ),
+                evaluation=True,
             )
             text = answer.answer_md
             sources = list(dict.fromkeys(source.doc_title for source in answer.sources))

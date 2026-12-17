@@ -1,6 +1,6 @@
 import json
 from dataclasses import asdict
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import PurePosixPath
 from typing import Annotated
 from urllib.parse import quote
@@ -10,13 +10,20 @@ from fastapi.responses import Response
 
 from app.presentation.errors import ApiError
 from app.presentation.questions import load_questions
+from app.presentation.schemas.ask import CorpusId
 
 router = APIRouter(prefix="/api/evaluations", tags=["evaluation"])
 MAX_UPLOAD = 2 * 1024 * 1024
 
 
 @router.post("", status_code=202)
-def start(request: Request, tasks: BackgroundTasks, file: Annotated[UploadFile, File()]) -> dict:
+def start(
+    request: Request,
+    tasks: BackgroundTasks,
+    file: Annotated[UploadFile, File()],
+    corpus_id: CorpusId = "default",
+    as_of: date | None = None,
+) -> dict:
     extension = PurePosixPath(file.filename or "").suffix.lower()
     if extension not in {".jsonl", ".xlsx"}:
         raise ApiError(400, "INVALID_EVALUATION_FILE", "Загрузите файл JSONL или XLSX.")
@@ -26,7 +33,7 @@ def start(request: Request, tasks: BackgroundTasks, file: Annotated[UploadFile, 
             400, "INVALID_EVALUATION_FILE", "Файл должен быть ненулевым и не больше 2 МиБ."
         )
     evaluations = request.app.state.evaluations
-    job = evaluations.start(load_questions(raw, extension))
+    job = evaluations.start(load_questions(raw, extension), corpus_id, as_of)
     tasks.add_task(evaluations.run, job["id"])
     return job
 
