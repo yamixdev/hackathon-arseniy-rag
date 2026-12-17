@@ -31,3 +31,5 @@ web/dist/
 docs_source/*
 !docs_source/README.md
 !docs_source/corpus-manifest.json
+
+/docs/adr/
