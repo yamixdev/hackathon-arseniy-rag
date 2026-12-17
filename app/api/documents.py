@@ -12,7 +12,7 @@ from pypdf.errors import PyPdfError
 
 from app.api.errors import ApiError
 from app.db.documents import Documents, text_chunks
-from app.db.knowledge import COMPANIES
+from app.domain.access import parse_visibility
 from app.schemas.ask import CompanyId
 from app.schemas.documents import DocumentType
 
@@ -112,10 +112,10 @@ def upload_document(
     extension = PurePosixPath(filename).suffix.lower()
     if extension not in {".md", ".txt", ".pdf"} or len(filename) > 250:
         raise ApiError(400, "BAD_REQUEST", "Загрузите PDF с текстовым слоем, Markdown или TXT.")
-    company_ids = list(dict.fromkeys(part.strip() for part in visibility.split(",")))
-    allowed = {"shared", *(company_id for company_id, _, _ in COMPANIES)}
-    if not set(company_ids) <= allowed or ("shared" in company_ids and len(company_ids) != 1):
-        raise ApiError(400, "BAD_REQUEST", "Проверьте список компаний в поле visibility.")
+    try:
+        company_ids = parse_visibility(visibility)
+    except ValueError as exc:
+        raise ApiError(400, "BAD_REQUEST", "Проверьте список компаний в поле visibility.") from exc
     raw = file.file.read(MAX_FILE_SIZE + 1)
     if not raw or len(raw) > MAX_FILE_SIZE:
         raise ApiError(400, "BAD_REQUEST", "Размер файла должен быть от 1 байта до 10 МиБ.")

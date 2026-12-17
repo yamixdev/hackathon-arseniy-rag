@@ -3,26 +3,13 @@
 import json
 import time
 from pathlib import Path
-from typing import Literal
-
-from pydantic import TypeAdapter
 
 from app.db.database import Database
 from app.db.documents import Documents
+from app.domain.access import parse_visibility as parse_visibility
 from app.parsing.converter import ConversionOptions, CorpusConverter
 from app.parsing.index_export import export_documents
 from app.parsing.inventory import build_manifest, write_json
-from app.schemas.ask import CompanyId
-
-
-def parse_visibility(value: str) -> list[str]:
-    """Validate comma-separated companies against the existing API schema."""
-    values = list(dict.fromkeys(item.strip() for item in value.split(",") if item.strip()))
-    if not values:
-        raise ValueError("Document visibility must contain at least one company or shared")
-    if "shared" in values and len(values) > 1:
-        raise ValueError("Use shared by itself or list the companies that can access the document")
-    return TypeAdapter(list[CompanyId | Literal["shared"]]).validate_python(values)
 
 
 def ingest_directory(

@@ -1,8 +1,9 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
-from app.schemas.ask import CompanyId
+from app.domain.access import CompanyId
+from app.domain.access import visibility as validate_visibility
 
 DocumentType = Literal["manual", "regulation", "contract", "act", "protocol", "other"]
 
@@ -24,3 +25,10 @@ class IndexedDocument(BaseModel):
     doc_date: str | None = None
     counterparty: str | None = None
     chunks: list[IndexedChunk] = Field(min_length=1)
+
+    @field_validator("visibility")
+    @classmethod
+    def check_visibility(cls, values: list[str]) -> list[str]:
+        """Accept exactly one shared marker or a set of companies."""
+        validate_visibility(values)
+        return list(dict.fromkeys(values))

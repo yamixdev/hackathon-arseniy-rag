@@ -6,7 +6,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from app.config import Settings
 from app.db.database import Database
@@ -91,3 +91,9 @@ def test_recovery_keeps_reviewed_visibility(tmp_path):
     path.write_bytes(original)
     ingest_directory(source, state, db)
     assert docs.get(entry["id"])["visibility"] == ["mielta"]
+
+
+def test_shared_is_exclusive_in_index_schema():
+    """Use the same visibility rule for prepared JSON and live uploads."""
+    with pytest.raises(ValidationError):
+        doc("one", "Тариф", ["shared", "mielta"])

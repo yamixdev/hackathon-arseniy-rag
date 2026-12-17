@@ -9,7 +9,8 @@ from app.ai.llm import Generation, LLMClient, LLMConfigError, LLMError, LLMInval
 from app.ai.prompts import SYSTEM_PROMPT, build_messages
 from app.api.errors import ApiError
 from app.config import Settings
-from app.db.knowledge import COMPANIES, FOLLOW_UP, Fragment, Knowledge, terms
+from app.db.knowledge import FOLLOW_UP, Fragment, Knowledge, terms
+from app.domain.access import COMPANIES
 from app.schemas.ask import Answer, AskRequest, Option, Source
 
 logger = logging.getLogger(__name__)

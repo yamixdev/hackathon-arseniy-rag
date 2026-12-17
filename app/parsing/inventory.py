@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from app.db.knowledge import COMPANY_IDS
+from app.domain.access import COMPANY_IDS
 
 SUPPORTED = {".pdf", ".docx", ".xlsx"}
 

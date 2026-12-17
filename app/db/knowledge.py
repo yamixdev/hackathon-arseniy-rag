@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import snowballstemmer
 
 from app.db.database import Database
+from app.domain.access import COMPANIES, COMPANY_IDS
 
 WORDS = re.compile(r"[a-zа-я0-9]+")
 STOP_WORDS = frozenset(
@@ -82,12 +83,6 @@ def terms(text: str) -> list[str]:
     return [stemmer.stemWord(word) if "а" <= word[0] <= "я" else word for word in significant]
 
 
-COMPANIES = (
-    ("mielta", "Миэлта", "parent"),
-    ("smartagro", "СмартАгро", "subsidiary"),
-    ("agrodinamika", "Агродинамика", "subsidiary"),
-)
-COMPANY_IDS = frozenset(company for company, _, _ in COMPANIES)
 COMPANY_SQL = ", ".join(f"'{company}'" for company in (*sorted(COMPANY_IDS), "shared"))
 VISIBLE = f"""EXISTS (
 
