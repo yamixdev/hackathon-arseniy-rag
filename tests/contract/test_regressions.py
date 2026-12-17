@@ -134,3 +134,13 @@ def test_answer_cache_preserves_command_case(chat):
     for query in ["Макрос CODE", "Макрос code"]:
         assert client.post("/api/ask", json={"question": query}).status_code == 200
     assert [call["question"] for call in calls] == ["Макрос CODE", "Макрос code"]
+
+
+def test_exact_version(chat):
+    """Do not support a request for 2.1 using only 2.0."""
+    client, docs, calls = chat
+    docs.import_documents([doc("ips", "Wialon IPS версии 2.0")], if_empty=False)
+    assert (
+        client.post("/api/ask", json={"question": "Wialon IPS 2.1"}).json()["status"] == "no_answer"
+    )
+    assert not calls

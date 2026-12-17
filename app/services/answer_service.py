@@ -11,6 +11,7 @@ from app.api.errors import ApiError
 from app.config import Settings
 from app.db.knowledge import FOLLOW_UP, Fragment, Knowledge, terms
 from app.domain.access import COMPANIES
+from app.domain.evidence import matches_version
 from app.schemas.ask import Answer, AskRequest, Option, Source
 
 logger = logging.getLogger(__name__)
@@ -153,6 +154,9 @@ class AnswerService:
             fragment
             for fragment in fragments
             if fragment.coverage >= self.settings.abstain_threshold
+            and matches_version(
+                question, f"{fragment.doc_title} {fragment.section or ''} {fragment.text}"
+            )
         ]
         if not relevant:
             return no_answer()
