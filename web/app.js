@@ -73,6 +73,37 @@ function appendMessage(role, text) {
   return { item, body };
 }
 
+function appendInline(body, text, sourceNodes) {
+  const token = /(?<!\\)\[(\d+)\](?!(?:\[\d+\])*(?:[:(]|\[(?!\d+\])))|`([^`\n]+)`|\*\*([^*\n]+)\*\*/g;
+  const plain = (value) => value.replace(/\\([\\`*_{}\[\]<>])/g, "$1");
+  let offset = 0;
+  for (const match of text.matchAll(token)) {
+    body.append(document.createTextNode(plain(text.slice(offset, match.index))));
+    const target = sourceNodes.get(match[1]);
+    if (target) {
+      const link = document.createElement("a");
+      link.className = "citation";
+      link.href = `#${target.id}`;
+      link.textContent = match[0];
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        target.open = true;
+        target.querySelector("summary").focus();
+        target.scrollIntoView({ block: "nearest" });
+      });
+      body.append(link);
+    } else if (match[2] || match[3]) {
+      const element = document.createElement(match[2] ? "code" : "strong");
+      appendInline(element, match[2] || match[3], sourceNodes);
+      body.append(element);
+    } else {
+      body.append(document.createTextNode(match[0]));
+    }
+    offset = match.index + match[0].length;
+  }
+  body.append(document.createTextNode(plain(text.slice(offset))));
+}
+
 function renderAnswer(result, originalQuestion) {
   const { item, body } = appendMessage("assistant", "");
   const number = ++messageCount;
@@ -97,35 +128,7 @@ function renderAnswer(result, originalQuestion) {
     sources.append(details);
     sourceNodes.set(String(source.id), details);
   }
-  const text = result.answer_md;
-  const token = /(?<!\\)\[(\d+)\]|`([^`\n]+)`|\*\*([^*\n]+)\*\*/g;
-  const plain = (value) => value.replace(/\\([\\`*_{}\[\]<>])/g, "$1");
-  let offset = 0;
-  for (const match of text.matchAll(token)) {
-    body.append(document.createTextNode(plain(text.slice(offset, match.index))));
-    const target = sourceNodes.get(match[1]);
-    if (target) {
-      const link = document.createElement("a");
-      link.className = "citation";
-      link.href = `#${target.id}`;
-      link.textContent = match[0];
-      link.addEventListener("click", (event) => {
-        event.preventDefault();
-        target.open = true;
-        target.querySelector("summary").focus();
-        target.scrollIntoView({ block: "nearest" });
-      });
-      body.append(link);
-    } else if (match[2] || match[3]) {
-      const element = document.createElement(match[2] ? "code" : "strong");
-      element.textContent = match[2] || match[3];
-      body.append(element);
-    } else {
-      body.append(document.createTextNode(match[0]));
-    }
-    offset = match.index + match[0].length;
-  }
-  body.append(document.createTextNode(plain(text.slice(offset))));
+  appendInline(body, result.answer_md, sourceNodes);
   if (sourceNodes.size) item.append(sources);
 
   const choices = document.createElement("div");
@@ -207,12 +210,21 @@ function handleRun(job) {
   if (failed) byId("evaluation-error").textContent = "Прогон прервался. Запустите его ещё раз.";
 }
 
-async function refreshRun(id) {
+async function refreshRun(id, attempt = 0) {
   try {
     const job = await request(`/api/evaluations/${id}`);
-    if (runId === id) handleRun(job);
+    if (runId === id) {
+      byId("evaluation-error").textContent = "";
+      handleRun(job);
+    }
   } catch (error) {
     if (runId !== id) return;
+    if (attempt < 5) {
+      byId("evaluation-error").textContent = "Нет связи. Повторяем запрос статуса…";
+      pollTimer = setTimeout(() => refreshRun(id, attempt + 1), 700 * 2 ** attempt);
+      return;
+    }
+    repeat.hidden = false;
     byId("evaluation-error").textContent = error.message;
     setBatchBusy(false);
   }
