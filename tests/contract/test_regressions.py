@@ -1,0 +1,93 @@
+"""Public regression cases from the code quality audit."""
+
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from openpyxl import Workbook
+from pydantic import SecretStr
+
+from app.config import Settings
+from app.db.database import Database
+from app.db.documents import Documents
+from app.main import create_app
+from app.parsing.ingestion import ingest_directory
+from app.parsing.inventory import build_manifest, write_json
+from app.schemas.documents import IndexedChunk, IndexedDocument
+
+
+def doc(key, text, visibility=None):
+    """Build one source with one searchable fragment."""
+    return IndexedDocument(
+        id=key,
+        title=key,
+        source_path=key,
+        visibility=visibility or ["shared"],
+        chunks=[IndexedChunk(text=text)],
+    )
+
+
+@pytest.fixture
+def documents(tmp_path):
+    """Use a fresh SQLite database for each test."""
+    database = Database(tmp_path / "test.db")
+    database.initialize()
+    return Documents(database)
+
+
+@pytest.fixture
+def chat(tmp_path):
+    """Record the exact body presented to the simulated model."""
+    calls = []
+
+    def provider(request):
+        payload = json.loads(request.content)
+        calls.append(json.loads(payload["messages"][1]["content"]))
+        answer = {"answer": "Ответ [1]", "used": [1], "missing": False, "confidence": "low"}
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(answer)}}]})
+
+    settings = Settings(
+        _env_file=None,
+        db_path=tmp_path / "chat.db",
+        llm_mode="real",
+        llm_base_url="https://test.invalid",
+        llm_model="audit",
+        llm_api_key=SecretStr("dummy"),
+        abstain_threshold=0.5,
+        top_k=8,
+        llm_max_retries=0,
+    )
+    application = create_app(settings, transport=httpx.MockTransport(provider))
+    with TestClient(application) as client:
+        yield client, application.state.documents, calls
+
+
+def test_recovery_keeps_reviewed_visibility(tmp_path):
+    """A failed refresh must not erase the last reviewed metadata."""
+    pytest.importorskip("docling")
+    source = tmp_path / "source"
+    source.mkdir()
+    path = source / "manual.xlsx"
+    book = Workbook()
+    book.active.append(["Name", "Value"])
+    book.active.append(["Coffee", 500])
+    book.save(path)
+    book.close()
+    original = path.read_bytes()
+    state = tmp_path / "ingestion"
+    db = tmp_path / "kb.db"
+    previous = build_manifest(source)
+    entry = previous["documents"][0]
+    entry["visibility"] = ["mielta"]
+    write_json(state / "corpus-manifest.json", previous)
+    docs = Documents(Database(db))
+    ingest_directory(source, state, db)
+    assert docs.get(entry["id"])["visibility"] == ["mielta"]
+    path.write_bytes(b"temporarily unreadable")
+    with pytest.raises(ValueError):
+        ingest_directory(source, state, db)
+    assert docs.get(entry["id"])["visibility"] == ["mielta"]
+    path.write_bytes(original)
+    ingest_directory(source, state, db)
+    assert docs.get(entry["id"])["visibility"] == ["mielta"]

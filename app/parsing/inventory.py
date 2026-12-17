@@ -84,7 +84,10 @@ def build_manifest(
                 record["default_visibility"] = list(record["visibility"])
             records.append(record)
         except Exception as exc:  # noqa: BLE001 - inspect every file in a batch
-            errors.append({"source_path": path.relative_to(root).as_posix(), "error": str(exc)})
+            relative = path.relative_to(root).as_posix()
+            if relative in old_records:
+                records.append(old_records[relative])
+            errors.append({"source_path": relative, "error": str(exc)})
     return {"documents": records, "errors": errors}
 
 
@@ -100,7 +103,7 @@ def inspect_source(path: Path, root: Path) -> dict:
     elif path.suffix.lower() == ".docx":
         from docx import Document
 
-        document = Document(path)
+        document = Document(str(path))
         record.update(
             paragraphs=len(document.paragraphs),
             tables=len(document.tables),

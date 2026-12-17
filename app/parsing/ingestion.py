@@ -45,10 +45,13 @@ def ingest_directory(
         raise ValueError("Documents and ingestion state directories must be separate")
     companies = parse_visibility(visibility)
     state_manifest = workdir / "corpus-manifest.json"
+    reviewed = workdir / "published-manifest.json"
     selected_manifest = manifest_path
     if selected_manifest is None:
         sidecar = source / "corpus-manifest.json"
-        selected_manifest = sidecar if sidecar.exists() else state_manifest
+        selected_manifest = (
+            sidecar if sidecar.exists() else (reviewed if reviewed.exists() else state_manifest)
+        )
     previous = {}
     if manifest_path is not None or selected_manifest.exists():
         previous = json.loads(selected_manifest.read_text(encoding="utf-8"))
@@ -91,10 +94,11 @@ def ingest_directory(
     database = Database(db_path)
     database.initialize()
     count = Documents(database).import_documents(documents, if_empty=False, source_root=str(source))
+    write_json(reviewed, manifest)
     summary = {
         "documents": count,
         "chunks": sum(len(document.chunks) for document in documents),
-        "cached": sum(item["cached"] for item in results),
+        "cached": sum(1 for item in results if item["cached"]),
         "elapsed_seconds": round(time.monotonic() - started, 3),
     }
     write_json(workdir / "ingestion-report.json", summary)
