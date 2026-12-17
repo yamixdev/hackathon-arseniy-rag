@@ -1,4 +1,4 @@
-﻿# Python-generated files
+# Python-generated files
 __pycache__/
 *.py[oc]
 build/
@@ -33,3 +33,6 @@ docs_source/*
 !docs_source/corpus-manifest.json
 
 /docs/adr/
+
+.coverage*
+coverage.xml

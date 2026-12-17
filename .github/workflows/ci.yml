@@ -34,13 +34,17 @@ jobs:
         with:
           version: "0.13.14"
       - name: Install dependencies
-        run: uv sync --locked --python 3.12.16
+        run: uv sync --locked --group parsing --python 3.12.16
       - name: Lint
-        run: uv run --locked ruff check app scripts tests
+        run: uv run --no-sync ruff check app scripts tests
       - name: Formatting
-        run: uv run --locked ruff format --check app scripts tests
+        run: uv run --no-sync ruff format --check app scripts tests
       - name: Tests
-        run: uv run --locked pytest -q
+        run: |
+          uv run --no-sync python -m coverage run -m pytest -q
+          uv run --no-sync python -m coverage report --fail-under=85
+      - name: Check layer boundaries
+        run: uv run --no-sync python -m scripts.check_layers
 
   docker:
     name: Docker Compose smoke test

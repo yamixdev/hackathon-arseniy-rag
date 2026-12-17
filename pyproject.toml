@@ -13,11 +13,18 @@ dependencies = [
     "pypdf>=6",
     "python-multipart>=0.0.26",
     "snowballstemmer>=3.0",
+    "structlog>=26.1.0",
     "uvicorn>=0.34",
 ]
 
 [dependency-groups]
-dev = ["httpx2>=2", "pytest>=8.3", "ruff>=0.11"]
+dev = [
+    "coverage>=7.18.0",
+    "httpx2>=2",
+    "pytest>=8.3",
+    "ruff>=0.11",
+    "ty>=1.4.0",
+]
 parsing = [
     "docling>=2.158.0",
     "onnxruntime>=1.32.0",
@@ -46,3 +53,11 @@ torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux' and pl
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
+
+[tool.coverage.run]
+branch = true
+source = ["app"]
+
+[tool.coverage.report]
+precision = 2
+show_missing = true
