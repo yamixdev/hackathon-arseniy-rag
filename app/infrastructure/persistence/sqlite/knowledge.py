@@ -1,6 +1,5 @@
 import json
 import re
-from collections import Counter
 from datetime import date
 
 import snowballstemmer
@@ -172,14 +171,11 @@ class Knowledge:
             ).fetchall()
         fragments = []
         seen = set()
-        per_section = Counter()
         for row in rows:
-            section_key = (row["doc_id"], row["section"])
             content_key = (row["doc_id"], row["text"])
-            if content_key in seen or per_section[section_key] >= 2:
+            if content_key in seen:
                 continue
             seen.add(content_key)
-            per_section[section_key] += 1
             visibility = json.loads(row["visibility"])
             matched = query_terms.intersection(
                 (row["tokens"] + " " + row["section_tokens"]).split()

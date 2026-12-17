@@ -162,3 +162,26 @@ def test_markdown_headings_remain_searchable(chat):
     assert response.status_code == 202
     assert docs.get(response.json()["doc_id"])["status"] == "indexed"
     assert client.get("/api/search", params={"q": "Калибровка"}).json()["items"]
+
+
+def test_exact_version_is_not_lost_to_section_limit(chat):
+    client, docs, _ = chat
+    manual = doc("manual", "Wialon IPS 1.0")
+    manual.chunks.extend(
+        [
+            IndexedChunk(text="Wialon IPS 2.1"),
+            IndexedChunk(text="Wialon IPS version 2.0 extra words in same section"),
+        ]
+    )
+    docs.import_documents([manual], if_empty=False)
+    answer = client.post("/api/ask", json={"question": "Wialon IPS 2.0"}).json()
+    assert answer["status"] == "ok"
+    assert "2.0" in answer["sources"][0]["snippet"]
+
+
+def test_cyrillic_commands_preserve_case(chat):
+    client, docs, calls = chat
+    docs.import_documents([doc("cmd", "Команда СТАТУС")], if_empty=False)
+    for question in ("СТАТУС", "статус"):
+        client.post("/api/ask", json={"question": question})
+    assert len(calls) == 2

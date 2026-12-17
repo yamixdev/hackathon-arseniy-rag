@@ -176,7 +176,7 @@ class AnswerQuestion:
         question = " ".join(request.question.split())
         identity = (
             self.namespace,
-            question if re.search("[a-zA-Z]", question) else question.casefold(),
+            question,
             company,
             history,
             request.scope.corpus_id,

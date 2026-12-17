@@ -125,7 +125,7 @@ def test_provider_response_uses_stored_sources_and_cache(settings):
     with TestClient(create_app(provider_settings(settings), transport=transport)) as client:
         data = {"question": QUESTION}
         first = client.post("/api/ask", json=data).json()
-        second = client.post("/api/ask", json={"question": f"  {QUESTION.upper()} "}).json()
+        second = client.post("/api/ask", json={"question": f"  {QUESTION} "}).json()
         assert first["answer_md"] == second["answer_md"]
         assert first["request_id"] != second["request_id"]
         assert first["sources"][0]["doc_id"] == "demo-service"

@@ -26,6 +26,7 @@ def build_evidence(
 ) -> EvidenceSet:
     """Choose one ordered, deduplicated and bounded sequence of passages."""
     result: list[Fragment] = []
+    sections: dict[tuple[str, str | None], int] = {}
     seen: set[tuple[str, str]] = set()
     for hit in hits:
         if len(mentioned) > 1 and not set(hit.visibility).intersection(mentioned | {"shared"}):
@@ -38,6 +39,10 @@ def build_evidence(
         key = hit.doc_id, hit.text
         if key in seen:
             continue
+        section = (hit.doc_id, hit.section)
+        if sections.get(section, 0) >= 2:
+            continue
+        sections[section] = sections.get(section, 0) + 1
         seen.add(key)
         result.append(replace(hit, text=focus(hit.text, question)))
         if len(result) >= limit:
