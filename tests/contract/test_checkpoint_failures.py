@@ -92,3 +92,67 @@ def test_partial_checkpoint_failure_reports_last_persisted_prefix(database, monk
     assert service.status(first) == restored.status(first)
     assert restored.status(first)["processed"] == 1
     assert restored.status(first)["status"] == "failed"
+
+
+def test_rebuild_checkpoint_reconciles_without_replaying_work(database, monkeypatch):
+    """Retry a transient outage and reconcile a longer one once writes return."""
+    from app.application.jobs import Jobs
+    from app.infrastructure.persistence.sqlite.documents import Documents
+    from app.infrastructure.persistence.sqlite.tasks import SQLiteJobs
+
+    store = SQLiteJobs(database)
+    finish = store.finish
+    rebuilt = []
+    service = Jobs(
+        store,
+        Documents(database),
+        lambda raw: "",
+        {"reindex": lambda job: rebuilt.append(job.id)},
+        lambda *a, **kw: None,
+    )
+    job = service.reindex()["task_id"]
+
+    def outage(*args):
+        raise OSError("checkpoint")
+
+    with monkeypatch.context() as m:
+        m.setattr(store, "finish", outage)
+        with pytest.raises(OSError):
+            service.run(job)
+    assert service.get(job)["status"] == "completed"
+    next_job = service.reindex()["task_id"]
+    failures = [True]
+
+    def transient(*args):
+        if failures:
+            failures.pop()
+            raise OSError("checkpoint")
+        finish(*args)
+
+    monkeypatch.setattr(store, "finish", transient)
+    service.run(next_job)
+    assert service.get(next_job)["status"] == "completed"
+    assert rebuilt == [job, next_job]
+
+
+def test_expired_claim_is_recovered_without_server_restart(database):
+    """Replace lost owners without reclaiming a handler that is still running."""
+    from app.application.jobs import Jobs
+    from app.infrastructure.persistence.sqlite.documents import Documents
+    from app.infrastructure.persistence.sqlite.tasks import SQLiteJobs
+
+    store = SQLiteJobs(database)
+    rebuilt = []
+
+    def handler(job):
+        rebuilt.append(job.id)
+        service.reconcile(expiry_seconds=0)
+
+    service = Jobs(
+        store, Documents(database), lambda raw: "", {"reindex": handler}, lambda *a, **kw: None
+    )
+    job = service.reindex()["task_id"]
+    assert store.claim(job)
+    service.reconcile(expiry_seconds=0)
+    assert service.get(job)["status"] == "completed"
+    assert rebuilt == [job]

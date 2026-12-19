@@ -81,10 +81,30 @@ def create_app(
                 Evaluations, app.state.answers, RunStorage(database)
             )
             pending = await asyncio.to_thread(app.state.jobs.store.pending)
+            stopped = asyncio.Event()
+
+            async def supervise() -> None:
+                """Reconcile local task checkpoints until the server shuts down."""
+                while not stopped.is_set():
+                    try:
+                        await asyncio.to_thread(app.state.jobs.reconcile)
+                    except Exception as error:  # noqa: BLE001 - retry transient storage outages
+                        structlog.get_logger().warning(
+                            "job_reconciliation_failed", error=type(error).__name__
+                        )
+                    try:
+                        await asyncio.wait_for(stopped.wait(), timeout=1)
+                    except TimeoutError:
+                        pass
+
             async with asyncio.TaskGroup() as group:
                 group.create_task(asyncio.to_thread(app.state.jobs.recover, pending))
                 group.create_task(app.state.evaluations.recover())
-                yield
+                group.create_task(supervise())
+                try:
+                    yield
+                finally:
+                    stopped.set()
 
     app = FastAPI(title="Арсенал RAG", version=VERSION, lifespan=lifespan)
     configure()

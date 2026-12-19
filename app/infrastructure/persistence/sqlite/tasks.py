@@ -39,6 +39,19 @@ class SQLiteJobs:
                 )
             ]
 
+    def expired(self, seconds: int, active: set[str]) -> list[str]:
+        """Requeue claims whose owner disappeared in this single-process executor."""
+        with self.db.transaction() as conn:
+            rows = conn.execute(
+                "SELECT id FROM jobs WHERE state='running' AND updated_at<=datetime('now', ?)",
+                (f"-{max(0, seconds)} seconds",),
+            ).fetchall()
+            ids = [row[0] for row in rows if row[0] not in active]
+            conn.executemany("UPDATE jobs SET state='retrying' WHERE id=?", ((i,) for i in ids))
+            return ids + [
+                row[0] for row in conn.execute("SELECT id FROM jobs WHERE state='pending'")
+            ]
+
     def claim(self, task_id: str) -> Job | None:
         """Atomically acquire one pending task and increment its attempt count."""
         with self.db.transaction() as conn:

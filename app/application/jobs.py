@@ -2,7 +2,8 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from time import monotonic
+from threading import Lock
+from time import monotonic, sleep
 from typing import Protocol
 from uuid import uuid4
 
@@ -42,6 +43,7 @@ class JobStore(Protocol):
     def claim(self, task_id: str) -> Job | None: ...
     def finish(self, job: Job, error: str | None) -> None: ...
     def status(self, task_id: str) -> str: ...
+    def expired(self, seconds: int, active: set[str]) -> list[str]: ...
 
 
 @dataclass(frozen=True)
@@ -72,12 +74,15 @@ class Jobs:
         save: Callable[[bytes], str],
         handlers: dict[str, Callable[[Job], None]],
         event: Callable[..., None],
-    ):
+    ) -> None:
         self.store = store
         self.documents = documents
         self.save = save
         self.handlers = handlers
         self.event = event
+        self._lock = Lock()
+        self._active: set[str] = set()
+        self._unfinished: dict[str, tuple[Job, str | None]] = {}
 
     def upload(
         self,
@@ -100,13 +105,43 @@ class Jobs:
 
     def reindex(self) -> dict:
         """Schedule an exclusive rebuild of the full-text index."""
+        self._flush()
         task_id = uuid4().hex
         self.store.schedule(task_id)
         return {"task_id": task_id, "status": "started"}
 
     def get(self, task_id: str) -> dict:
         """Load a retained record by its public identifier."""
+        self._flush()
         return {"task_id": task_id, "status": self.store.status(task_id)}
+
+    def _flush(self) -> None:
+        """Retry only the outstanding acknowledgements, never their handlers."""
+        with self._lock:
+            for task_id in tuple(self._unfinished):
+                self.store.finish(*self._unfinished[task_id])
+                del self._unfinished[task_id]
+
+    def _finish(self, job: Job, error: str | None) -> None:
+        """Keep the original outcome available after exhausting bounded retries."""
+        for attempt in range(3):
+            try:
+                self.store.finish(job, error)
+                return
+            except Exception:
+                if attempt == 2:
+                    with self._lock:
+                        self._unfinished[job.id] = (job, error)
+                    raise
+                sleep(0.05 * (attempt + 1))
+
+    def reconcile(self, expiry_seconds: int = 120) -> None:
+        """Retry acknowledgements and recover abandoned claims without stealing active work."""
+        self._flush()
+        with self._lock:
+            active = self._active.copy()
+        for task_id in self.store.expired(expiry_seconds, active):
+            self.run(task_id)
 
     def recover(self, pending: list[str]) -> None:
         """Resume interrupted work from its durable checkpoint."""
@@ -115,6 +150,17 @@ class Jobs:
 
     def run(self, task_id: str) -> None:
         """Execute pending work and persist its outcome."""
+        with self._lock:
+            if task_id in self._active:
+                return
+            self._active.add(task_id)
+        try:
+            self._run(task_id)
+        finally:
+            with self._lock:
+                self._active.discard(task_id)
+
+    def _run(self, task_id: str) -> None:
         job = self.store.claim(task_id)
         if not job:
             return
@@ -126,7 +172,7 @@ class Jobs:
             self.handlers[job.kind](job)
         except Exception as exc:  # noqa: BLE001 - mark even unexpected failures terminal
             error = type(exc).__name__
-        self.store.finish(job, error)
+        self._finish(job, error)
         self.event(
             "job_finished",
             job_id=job.id,
