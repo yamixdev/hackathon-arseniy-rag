@@ -10,6 +10,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, BackgroundTasks, File, Request, UploadFile
 from fastapi.responses import Response
 
+from app.presentation.dependencies import services
 from app.presentation.errors import ApiError
 from app.presentation.questions import load_questions
 from app.presentation.schemas.ask import CorpusId
@@ -35,7 +36,7 @@ def start(
         raise ApiError(
             400, "INVALID_EVALUATION_FILE", "Файл должен быть ненулевым и не больше 2 МиБ."
         )
-    evaluations = request.app.state.evaluations
+    evaluations = services(request).evaluations
     job = evaluations.start(load_questions(raw, extension), corpus_id, as_of)
     tasks.add_task(evaluations.run, job["id"])
     return job
@@ -44,13 +45,13 @@ def start(
 @router.get("/{run_id}")
 def status(run_id: str, request: Request) -> dict:
     """Read the most recent externally visible state."""
-    return request.app.state.evaluations.status(run_id)
+    return services(request).evaluations.status(run_id)
 
 
 @router.post("/{run_id}/repeat", status_code=202)
 def repeat(run_id: str, request: Request, tasks: BackgroundTasks) -> dict:
     """Reuse the original questions, corpus and effective date."""
-    evaluations = request.app.state.evaluations
+    evaluations = services(request).evaluations
     job = evaluations.repeat(run_id)
     tasks.add_task(evaluations.run, job["id"])
     return job
@@ -59,7 +60,7 @@ def repeat(run_id: str, request: Request, tasks: BackgroundTasks) -> dict:
 @router.get("/{run_id}/results")
 def download(run_id: str, request: Request) -> Response:
     """Serialize completed rows as UTF-8 JSON Lines."""
-    rows = request.app.state.evaluations.results(run_id)
+    rows = services(request).evaluations.results(run_id)
     content = "".join(json.dumps(asdict(row), ensure_ascii=False) + "\n" for row in rows)
     time = datetime.now().strftime("%Y%m%d-%H%M%S")
     filename = quote(f"results_Арсенал-RAG_{time}_{run_id[:6]}.jsonl", safe="")

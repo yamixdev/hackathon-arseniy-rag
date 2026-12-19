@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, File, Form, Query, Request, Uplo
 from app.application.documents import MAX_FILE_SIZE
 from app.domain.access import parse_visibility
 from app.domain.documents import DocumentType
+from app.presentation.dependencies import services
 from app.presentation.errors import ApiError
 from app.presentation.schemas.ask import CompanyId, CorpusId
 
@@ -25,13 +26,13 @@ def list_documents(
     offset: Annotated[int, Query(ge=0, le=1_000_000_000)] = 0,
 ) -> dict:
     """Filter and paginate a single corpus."""
-    return request.app.state.catalog.list_documents(company, doc_type, q, limit, offset, corpus_id)
+    return services(request).catalog.list_documents(company, doc_type, q, limit, offset, corpus_id)
 
 
 @router.get("/documents/{doc_id}")
 def get_document(doc_id: str, request: Request, corpus_id: CorpusId = "default") -> dict:
     """Read a visible document and its sections."""
-    result = request.app.state.catalog.get(doc_id, corpus_id)
+    result = services(request).catalog.get(doc_id, corpus_id)
     return result
 
 
@@ -51,7 +52,7 @@ def upload_document(
     except ValueError as exc:
         raise ApiError(400, "BAD_REQUEST", "Проверьте список компаний в поле visibility.") from exc
     raw = file.file.read(MAX_FILE_SIZE + 1)
-    jobs = request.app.state.jobs
+    jobs = services(request).jobs
     doc_id = jobs.upload(filename, raw, company_ids, corpus_id, owner)
     tasks.add_task(jobs.run, doc_id)
     return {"doc_id": doc_id, "status": "indexing"}
@@ -60,13 +61,13 @@ def upload_document(
 @router.delete("/documents/{doc_id}", status_code=204)
 def delete_document(doc_id: str, request: Request, corpus_id: CorpusId = "default") -> None:
     """Soft-delete a document in the selected corpus."""
-    request.app.state.catalog.delete(doc_id, corpus_id)
+    services(request).catalog.delete(doc_id, corpus_id)
 
 
 @router.post("/reindex", status_code=202)
 def reindex(request: Request, tasks: BackgroundTasks) -> dict:
     """Schedule an exclusive rebuild of the full-text index."""
-    job = request.app.state.jobs
+    job = services(request).jobs
     state = job.reindex()
     tasks.add_task(job.run, state["task_id"])
     return state
@@ -75,10 +76,10 @@ def reindex(request: Request, tasks: BackgroundTasks) -> dict:
 @router.get("/reindex/{task_id}")
 def reindex_status(task_id: str, request: Request) -> dict:
     """Read the state of a rebuild by its public task ID."""
-    return request.app.state.jobs.get(task_id)
+    return services(request).jobs.get(task_id)
 
 
 @router.post("/documents/{doc_id}/restore", status_code=204)
 def restore(doc_id: str, request: Request, corpus_id: CorpusId = "default") -> None:
     """Restore a soft-deleted document without re-indexing it."""
-    request.app.state.catalog.restore(doc_id, corpus_id)
+    services(request).catalog.restore(doc_id, corpus_id)

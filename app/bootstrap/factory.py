@@ -17,6 +17,7 @@ from app.application.errors import ApplicationError
 from app.application.evaluation import Evaluations
 from app.application.jobs import Jobs
 from app.application.search import Search
+from app.application.services import Services
 from app.bootstrap.config import VERSION, Settings
 from app.infrastructure.ai.llm import LLMClient
 from app.infrastructure.ai.prompts import SYSTEM_PROMPT
@@ -79,6 +80,39 @@ def create_app(
             )
             app.state.evaluations = await asyncio.to_thread(
                 Evaluations, app.state.answers, RunStorage(database)
+            )
+
+            def health(corpus_id: str) -> dict:
+                """Project process configuration and the selected index readiness."""
+                stats = app.state.knowledge.stats(corpus_id)
+                configured = settings.llm_configured
+                reachable = app.state.llm.reachable
+                return {
+                    "status": "ok"
+                    if stats["chunks"] and configured and reachable is not False
+                    else "degraded",
+                    "version": VERSION,
+                    "process": "alive",
+                    "index_ready": bool(stats["chunks"]),
+                    "generation_mode": "model"
+                    if configured
+                    else ("extract" if settings.llm_mode == "mock" else "configuration_error"),
+                    "index": stats,
+                    "llm": {
+                        "configured": configured,
+                        "model": settings.llm_model,
+                        "reachable": reachable,
+                    },
+                }
+
+            app.state.services = Services(
+                app.state.answers,
+                app.state.catalog,
+                app.state.search,
+                app.state.evaluations,
+                app.state.jobs,
+                health,
+                app.state.knowledge.companies,
             )
             pending = await asyncio.to_thread(app.state.jobs.store.pending)
             stopped = asyncio.Event()

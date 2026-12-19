@@ -10,6 +10,7 @@ from fastapi import APIRouter, Query, Request
 from app.application.models import AskCommand, History
 from app.application.validation import source
 from app.domain.access import SearchScope
+from app.presentation.dependencies import services
 from app.presentation.schemas.ask import AskRequest, AskResponse, CompanyId, CorpusId, Source
 from app.presentation.schemas.search import SearchResponse
 
@@ -19,38 +20,20 @@ router = APIRouter(prefix="/api")
 @router.get("/health")
 def health(request: Request, corpus_id: CorpusId = "default") -> dict:
     """Report process, index and provider readiness separately."""
-    state = request.app.state
-    stats = state.knowledge.stats(corpus_id)
-    configured = state.settings.llm_configured
-    reachable = state.llm.reachable
-    return {
-        "status": "ok" if stats["chunks"] and configured and reachable is not False else "degraded",
-        "version": request.app.version,
-        "process": "alive",
-        "index_ready": bool(stats["chunks"]),
-        "generation_mode": "model"
-        if configured
-        else ("extract" if state.settings.llm_mode == "mock" else "configuration_error"),
-        "index": stats,
-        "llm": {
-            "configured": configured,
-            "model": state.settings.llm_model,
-            "reachable": reachable,
-        },
-    }
+    return services(request).health(corpus_id)
 
 
 @router.get("/companies")
 def companies(request: Request, corpus_id: CorpusId = "default") -> dict:
     """List the configured companies and document counts."""
-    return {"companies": request.app.state.knowledge.companies(corpus_id)}
+    return {"companies": services(request).companies(corpus_id)}
 
 
 @router.post("/ask", response_model=AskResponse)
 async def ask(payload: AskRequest, request: Request) -> AskResponse:
     """Map an HTTP question to the shared answering use case."""
     started = perf_counter()
-    answer = await request.app.state.answers.answer(
+    answer = await services(request).answers.answer(
         AskCommand(
             payload.question,
             payload.company,
@@ -77,7 +60,7 @@ def search(
     top_k: Annotated[int, Query(ge=1, le=8)] = 8,
 ) -> SearchResponse:
     """Retrieve ranked candidates within the requested scope and date."""
-    fragments = request.app.state.search.search(q, company, top_k, SearchScope(corpus_id), as_of)
+    fragments = services(request).search.search(q, company, top_k, SearchScope(corpus_id), as_of)
     return SearchResponse(
         items=[Source(**asdict(source(number, row))) for number, row in enumerate(fragments, 1)]
     )
