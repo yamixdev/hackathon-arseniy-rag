@@ -136,3 +136,30 @@ def test_batch_and_repeat_use_selected_corpus_and_date(tmp_path):
             url = "/api/evaluations/" + job["id"]
             wait_for(client, url, {"completed"})
             assert client.get(url + "/results").json()["sources_found"] == ["a"]
+
+
+def test_uploaded_content_is_retained_before_chunking(tmp_path):
+    """The original, extracted units and search fragments have separate lifetimes."""
+    from app.infrastructure.cache.uploads import UploadedContentCache
+
+    settings = Settings(db_path=tmp_path / "extraction.db")
+    with TestClient(create_app(settings)) as client:
+        response = client.post("/api/documents", files={"file": ("sample.txt", b"sensor")})
+        doc_id = response.json()["doc_id"]
+        wait_for(client, "/api/documents/" + doc_id, {"indexed"})
+    import hashlib
+
+    digest = hashlib.sha256(b"sensor").hexdigest()
+    content = UploadedContentCache(settings.db_path).get(digest, ".txt")
+    assert content is not None
+    assert content.blocks[0].text == "sensor"
+    documents = app_store(settings.db_path)
+    assert documents.delete(doc_id) and documents.purge(doc_id)
+    assert UploadedContentCache(settings.db_path).get(digest, ".txt") is None
+
+
+def app_store(path):
+    from app.infrastructure.persistence.sqlite.database import Database
+    from app.infrastructure.persistence.sqlite.documents import Documents
+
+    return Documents(Database(path))

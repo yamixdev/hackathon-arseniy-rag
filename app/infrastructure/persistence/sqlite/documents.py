@@ -131,6 +131,9 @@ class Documents:
                 ).fetchone()
                 if not referenced:
                     originals.path(digest).unlink(missing_ok=True)
+                    from app.infrastructure.cache.uploads import UploadedContentCache
+
+                    UploadedContentCache(self.db.path).remove(digest)
                     for item in artifacts:
                         snapshot = Path(item["snapshot_path"])
                         Snapshots(snapshot.parent.parent).purge_cache(digest)

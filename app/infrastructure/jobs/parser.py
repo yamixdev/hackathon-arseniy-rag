@@ -3,16 +3,18 @@
 import hashlib
 import subprocess
 import sys
+from pathlib import PurePosixPath
 
 from pydantic import TypeAdapter
 
 from app.application.jobs import Job
-from app.infrastructure.index_models import IndexedChunk
-from app.infrastructure.parsing.uploads import PARSERS, parse_upload
+from app.domain.content import ExtractedDocument
+from app.infrastructure.cache.uploads import UploadedContentCache
+from app.infrastructure.parsing.uploads import PARSERS, chunk_content
 from app.infrastructure.persistence.sqlite.documents import Documents
 from app.infrastructure.storage.originals import Originals
 
-_output = TypeAdapter(tuple[list[IndexedChunk], int | None])
+_output = TypeAdapter(ExtractedDocument)
 
 
 class UploadHandler:
@@ -29,6 +31,17 @@ class UploadHandler:
         if hashlib.sha256(raw).hexdigest() != digest:
             raise ValueError("Invalid source checksum")
         filename = job.payload["filename"]
+        cache = UploadedContentCache(self.documents.db.path)
+        suffix = PurePosixPath(filename).suffix.casefold()
+        content = cache.get(digest, suffix)
+        if content is None:
+            content = self.extract(filename, raw)
+            cache.put(digest, suffix, content)
+        chunks, pages = chunk_content(content)
+        self.documents.finish_upload(job.id, chunks, pages, job.payload["corpus_id"])
+
+    def extract(self, filename: str, raw: bytes) -> ExtractedDocument:
+        """Execute the registered extraction capability with bounded PDF isolation."""
         if PARSERS.needs_process(filename):
             result = subprocess.run(
                 [sys.executable, "-m", "app.infrastructure.jobs.parser", filename],
@@ -37,11 +50,12 @@ class UploadHandler:
                 timeout=90,
                 check=True,
             )
-            chunks, pages = _output.validate_json(result.stdout)
+            return _output.validate_json(result.stdout)
         else:
-            chunks, pages = parse_upload(filename, raw)
-        self.documents.finish_upload(job.id, chunks, pages, job.payload["corpus_id"])
+            return PARSERS.extract(filename, raw)
 
 
 if __name__ == "__main__":
-    sys.stdout.buffer.write(_output.dump_json(parse_upload(sys.argv[1], sys.stdin.buffer.read())))
+    sys.stdout.buffer.write(
+        _output.dump_json(PARSERS.extract(sys.argv[1], sys.stdin.buffer.read()))
+    )
