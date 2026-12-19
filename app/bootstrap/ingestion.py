@@ -39,15 +39,16 @@ def ingest_directory(
     companies = parse_visibility(visibility)
     state_manifest = workdir / "corpus-manifest.json"
     reviewed = workdir / "published-manifest.json"
-    selected_manifest = manifest_path
-    if selected_manifest is None:
-        sidecar = source / "corpus-manifest.json"
-        selected_manifest = (
-            sidecar if sidecar.exists() else (reviewed if reviewed.exists() else state_manifest)
-        )
     previous = {}
-    if manifest_path is not None or selected_manifest.exists():
-        previous = json.loads(selected_manifest.read_text(encoding="utf-8"))
+    baseline = reviewed if reviewed.exists() else state_manifest
+    if baseline.exists():
+        previous = json.loads(baseline.read_text(encoding="utf-8"))
+    override = manifest_path or source / "corpus-manifest.json"
+    if override.exists():
+        edits = json.loads(override.read_text(encoding="utf-8"))
+        previous = merge_manifest(previous, edits)
+    elif manifest_path is not None:
+        raise FileNotFoundError(manifest_path)
     manifest = build_manifest(source, previous, default_visibility=companies)
     write_json(state_manifest, manifest)
     if db_path.is_file():
@@ -94,3 +95,18 @@ def ingest_directory(
     write_json(workdir / "ingestion-report.json", summary)
     print(f"Corpus ready: {summary}", flush=True)
     return summary
+
+
+def merge_manifest(published: dict, overrides: dict) -> dict:
+    """Apply explicit fields while retaining reviewed entries absent from a sidecar."""
+    records = {item["source_path"]: dict(item) for item in published.get("documents", [])}
+    by_id = {item.get("id"): item["source_path"] for item in records.values() if item.get("id")}
+    for edit in overrides.get("documents", []):
+        path = edit["source_path"]
+        old_path = by_id.get(edit.get("id"), path)
+        current = records.pop(old_path, {}) if old_path != path else records.get(path, {})
+        current = {**current, **edit}
+        if "visibility" in edit:
+            current.pop("default_visibility", None)
+        records[path] = current
+    return {"documents": list(records.values())}

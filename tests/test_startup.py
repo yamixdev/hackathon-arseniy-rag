@@ -255,3 +255,20 @@ def test_reviewed_id_and_failed_access_restriction(office_corpus):
         ingest_directory(source, state, path)
     assert not kb.search("STATUS", company="smartagro")
     assert kb.search("STATUS", company="mielta")
+
+
+def test_partial_sidecar_preserves_published_scope(office_corpus):
+    """Unrelated overrides cannot grant access to existing private documents."""
+    source, state, path = office_corpus
+    entry = source_record(source / "commands.xlsx", source)
+    entry["visibility"] = ["mielta"]
+    write_json(state / "corpus-manifest.json", {"documents": [entry]})
+    ingest_directory(source, state, path)
+    write_json(
+        source / "corpus-manifest.json",
+        {"documents": [{"source_path": "guide.docx", "title": "Reviewed guide"}]},
+    )
+    ingest_directory(source, state, path)
+    knowledge = Knowledge(Database(path))
+    assert knowledge.search("STATUS", "mielta")
+    assert not knowledge.search("STATUS", "smartagro")
