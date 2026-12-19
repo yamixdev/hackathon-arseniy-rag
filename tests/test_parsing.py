@@ -190,3 +190,26 @@ def test_identity_distinguishes_same_filename_in_different_folders(tmp_path):
     assert identity != source_record(second, tmp_path)["id"]
     first.write_bytes(b"revision")
     assert identity == source_record(first, tmp_path)["id"]
+
+
+def test_identical_bytes_reuse_extraction_across_paths(tmp_path):
+    """Renaming a source changes identity without repeating compatible extraction."""
+    pytest.importorskip("docling")
+    from docx import Document
+
+    from app.infrastructure.parsing.converter import ConversionOptions, CorpusConverter
+
+    source = tmp_path / "source"
+    source.mkdir()
+    original = source / "first.docx"
+    document = Document()
+    document.add_paragraph("Sensor calibration")
+    document.save(original)
+    renamed = source / "second.docx"
+    renamed.write_bytes(original.read_bytes())
+    parser = CorpusConverter(tmp_path / "converted", ConversionOptions(ocr="none"))
+    first = parser.convert(original, source)
+    second = parser.convert(renamed, source)
+    assert first["id"] != second["id"]
+    assert second["cached"]
+    assert second["source_path"] == "second.docx"

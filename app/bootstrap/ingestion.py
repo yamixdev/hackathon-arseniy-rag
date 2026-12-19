@@ -74,7 +74,9 @@ def ingest_directory(
         Period(metadata.valid_from or date.min, metadata.valid_to)
     snapshot = snapshots.prepare()
     converted = snapshot / "converted"
-    converter = CorpusConverter(converted, options or ConversionOptions())
+    converter = CorpusConverter(
+        converted, options or ConversionOptions(), cache_root=workdir / "parsing-cache"
+    )
 
     def convert(entry: dict) -> dict:
         """Apply verified blank-page exceptions for this source only."""

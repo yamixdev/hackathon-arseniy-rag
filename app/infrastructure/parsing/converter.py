@@ -8,10 +8,10 @@ from dataclasses import asdict, dataclass
 from importlib.metadata import version
 from pathlib import Path
 
+from app.infrastructure.cache.parsing import ARTIFACTS, ParsingCache
 from app.infrastructure.parsing.inventory import file_hash, inspect_source, write_json
 
 PARSER_REVISION = 2
-ARTIFACTS = ("document.md", "document.docling.json", "blocks.json")
 
 
 @dataclass(frozen=True)
@@ -134,8 +134,11 @@ def document_blocks(document, source_format: str) -> list[dict]:
 class CorpusConverter:
     """Reuse model instances and maintain verifiable per-document caches."""
 
-    def __init__(self, output: Path, options: ConversionOptions) -> None:
+    def __init__(
+        self, output: Path, options: ConversionOptions, *, cache_root: Path | None = None
+    ) -> None:
         """Configure output without downloading or initializing any models."""
+        self.cache = ParsingCache(cache_root or output.parent / "parsing-cache")
         self.output = output
         self.options = options
         self.versions = dependency_versions()
@@ -158,29 +161,21 @@ class CorpusConverter:
         metadata_path = destination / "metadata.json"
         fingerprint = {
             "sha256": record["sha256"],
-            "source_path": record["source_path"],
+            "format": record["format"],
             "options": asdict(self.options),
             "versions": self.versions,
             "parser_revision": PARSER_REVISION,
             "verified_blank_pages": sorted(verified_blank_pages),
         }
         key = hashlib.sha256(json.dumps(fingerprint, sort_keys=True).encode()).hexdigest()
-        if not force and metadata_path.exists():
-            try:
-                cached = json.loads(metadata_path.read_text(encoding="utf-8"))
-                valid = (
-                    cached["cache_key"] == key
-                    and cached["status"] == "success"
-                    and cached["complete"]
-                    and all(
-                        file_hash(destination / name) == cached["artifact_hashes"][name]
-                        for name in ARTIFACTS
-                    )
-                )
-                if valid:
-                    return {**cached, "cached": True, "elapsed_seconds": time.monotonic() - started}
-            except (OSError, ValueError, KeyError, TypeError):
-                pass
+        if not force:
+            cached = (
+                self.cache.valid(destination, key)
+                if metadata_path.exists()
+                else self.cache.restore(destination, key, record)
+            )
+            if cached is not None:
+                return {**cached, "cached": True, "elapsed_seconds": time.monotonic() - started}
         # Invalidate the old success marker before attempting a replacement conversion.
         write_json(metadata_path, {**record, "status": "started", "cache_key": key})
         try:
@@ -252,6 +247,7 @@ class CorpusConverter:
                 "artifact_hashes": {name: file_hash(destination / name) for name in ARTIFACTS},
             }
             write_json(metadata_path, metadata)
+            self.cache.save(destination, key)
             return {**metadata, "cached": False}
         except Exception as exc:
             write_json(metadata_path, {**record, "status": "error", "error": str(exc)})
