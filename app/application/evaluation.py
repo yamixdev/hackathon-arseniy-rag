@@ -13,6 +13,7 @@ from app.application.errors import ApplicationError
 from app.application.models import AskCommand
 from app.application.ports import Answerer
 from app.domain.access import SearchScope
+from app.domain.jobs import JobState, timestamp
 
 logger = logging.getLogger(__name__)
 RECENT_RUNS = 8
@@ -61,6 +62,16 @@ class EvaluationRun:
     rows: list[EvaluationRow] = field(default_factory=list)
     state: Literal["running", "completed", "failed"] = "running"
     errors: int = 0
+    attempts: int = 0
+    created_at: str = field(default_factory=timestamp)
+    finished_at: str | None = None
+
+    @property
+    def job_state(self) -> JobState:
+        """Map the legacy run state to the common lifecycle contract."""
+        return {"completed": JobState.SUCCEEDED, "failed": JobState.FAILED}.get(
+            self.state, JobState.RUNNING
+        )
 
     def summary(self) -> dict:
         """Return progress counters without exposing input text."""
@@ -147,16 +158,22 @@ class Evaluations:
             run = self._find(run_id)
             if run.state != "running":
                 return
+        run = replace(run, attempts=run.attempts + 1)
+        await asyncio.to_thread(self._checkpoint, run)
         for question in run.questions[len(run.rows) :]:
             row = await self._answer(question, run)
             snapshot = replace(run, rows=[*run.rows, row], errors=run.errors + bool(row.error))
             try:
                 await asyncio.to_thread(self._checkpoint, snapshot)
             except Exception:  # noqa: BLE001 - attempt a durable failure after a storage fault
-                await asyncio.to_thread(self._checkpoint, replace(run, state="failed"))
+                await asyncio.to_thread(
+                    self._checkpoint, replace(run, state="failed", finished_at=timestamp())
+                )
                 return
             run = snapshot
-        await asyncio.to_thread(self._checkpoint, replace(run, state="completed"))
+        await asyncio.to_thread(
+            self._checkpoint, replace(run, state="completed", finished_at=timestamp())
+        )
 
     def _checkpoint(self, snapshot: EvaluationRun) -> None:
         """Keep the live slot reserved if a write fails."""

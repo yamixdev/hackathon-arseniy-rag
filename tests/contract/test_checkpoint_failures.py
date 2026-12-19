@@ -156,3 +156,16 @@ def test_expired_claim_is_recovered_without_server_restart(database):
     service.reconcile(expiry_seconds=0)
     assert service.get(job)["status"] == "completed"
     assert rebuilt == [job]
+
+
+def test_evaluation_has_durable_attempt_and_terminal_metadata(database):
+    """Restarted work retains the same lifecycle counters and timestamps."""
+    store = RunStorage(database)
+    service = Evaluations(Offline(), store)
+    run_id = service.start(QUESTIONS)["id"]
+    asyncio.run(service.run(run_id))
+    run = next(run for run in store.load() if run.id == run_id)
+    assert run.attempts == 1
+    assert run.created_at
+    assert run.finished_at is not None
+    assert run.job_state.value == "succeeded"

@@ -7,6 +7,7 @@ from pydantic import TypeAdapter
 
 from app.application.evaluation import RECENT_RUNS, EvaluationRun, RunBusy
 from app.application.jobs import Job, MissingJob, ReindexBusy
+from app.domain.jobs import JobState
 from app.infrastructure.persistence.sqlite.database import Database
 from app.infrastructure.persistence.sqlite.revisions import key
 
@@ -80,7 +81,7 @@ class SQLiteJobs:
             conn.execute(
                 "UPDATE jobs SET state=?,progress=?,error_code=?,finished_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?",
                 (
-                    "succeeded" if success else "failed",
+                    JobState.SUCCEEDED if success else JobState.FAILED,
                     100 if success else 0,
                     None if success else error,
                     job.id,
