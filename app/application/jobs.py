@@ -58,6 +58,10 @@ class JobStore(Protocol):
         """Read the externally visible state of the operation."""
         ...
 
+    def cancel(self, task_id: str) -> bool:
+        """Persist cancellation without reclaiming a running handler."""
+        ...
+
     def expired(self, seconds: int, active: set[str]) -> list[str]:
         """Return abandoned claims while excluding operations owned by this process."""
         ...
@@ -133,6 +137,10 @@ class Jobs:
         """Load a retained record by its public identifier."""
         self._flush()
         return {"task_id": task_id, "status": self.store.status(task_id)}
+
+    def cancel(self, task_id: str) -> bool:
+        """Prevent pending work and preserve a cancellation against late completion."""
+        return self.store.cancel(task_id)
 
     def _flush(self) -> None:
         """Retry only the outstanding acknowledgements, never their handlers."""

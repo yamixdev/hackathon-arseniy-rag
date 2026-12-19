@@ -40,6 +40,22 @@ class SQLiteJobs:
                 )
             ]
 
+    def cancel(self, task_id: str) -> bool:
+        """Keep cancellation terminal even if a handler subsequently acknowledges work."""
+        with self.db.transaction() as conn:
+            row = conn.execute(
+                "UPDATE jobs SET state='cancelled',finished_at=CURRENT_TIMESTAMP "
+                "WHERE id=? AND state IN ('pending','running','retrying') RETURNING kind,payload",
+                (task_id,),
+            ).fetchone()
+            if row and row[0] == "upload":
+                payload = json.loads(row[1])
+                conn.execute(
+                    "UPDATE documents SET status='error' WHERE id=? AND status='indexing'",
+                    (key(task_id, payload["corpus_id"]),),
+                )
+            return row is not None
+
     def expired(self, seconds: int, active: set[str]) -> list[str]:
         """Requeue claims whose owner disappeared in this single-process executor."""
         with self.db.transaction() as conn:
@@ -86,7 +102,7 @@ class SQLiteJobs:
  error_code=?,
  finished_at=CURRENT_TIMESTAMP,
  updated_at=CURRENT_TIMESTAMP
- WHERE id=?""",
+ WHERE id=? AND state<>'cancelled'""",
                 (
                     JobState.SUCCEEDED if success else JobState.FAILED,
                     100 if success else 0,

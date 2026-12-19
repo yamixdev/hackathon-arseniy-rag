@@ -80,7 +80,7 @@ def create_app(
                 namespace=repr((settings.llm_base_url, settings.llm_model, SYSTEM_PROMPT)),
             )
             app.state.evaluations = await asyncio.to_thread(
-                Evaluations, app.state.answers, RunStorage(database)
+                Evaluations, app.state.answers, RunStorage(database), structlog.get_logger().info
             )
 
             def health(corpus_id: str) -> dict:

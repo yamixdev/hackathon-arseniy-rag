@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date
 from threading import Lock
@@ -60,7 +61,7 @@ class EvaluationRun:
     corpus_id: str = "default"
     as_of: date | None = None
     rows: list[EvaluationRow] = field(default_factory=list)
-    state: Literal["running", "completed", "failed"] = "running"
+    state: Literal["running", "completed", "failed", "cancelled"] = "running"
     errors: int = 0
     attempts: int = 0
     created_at: str = field(default_factory=timestamp)
@@ -69,15 +70,17 @@ class EvaluationRun:
     @property
     def job_state(self) -> JobState:
         """Map the legacy run state to the common lifecycle contract."""
-        return {"completed": JobState.SUCCEEDED, "failed": JobState.FAILED}.get(
-            self.state, JobState.RUNNING
-        )
+        return {
+            "completed": JobState.SUCCEEDED,
+            "failed": JobState.FAILED,
+            "cancelled": JobState.CANCELLED,
+        }.get(self.state, JobState.RUNNING)
 
     def summary(self) -> dict:
         """Return progress counters without exposing input text."""
         return {
             "id": self.id,
-            "status": self.state,
+            "status": "failed" if self.state == "cancelled" else self.state,
             "total": len(self.questions),
             "processed": len(self.rows),
             "errors": self.errors,
@@ -99,7 +102,10 @@ class RunStore(Protocol):
 class Evaluations:
     """Serialize evaluation runs while isolating individual failures."""
 
-    def __init__(self, answer_service: Answerer, store: RunStore) -> None:
+    def __init__(
+        self, answer_service: Answerer, store: RunStore, event: Callable[..., None] | None = None
+    ) -> None:
+        self.event = event
         self.answers = answer_service
         self._lock = Lock()
         self.store = store
@@ -148,6 +154,15 @@ class Evaluations:
         with self._lock:
             return self._find(run_id).summary()
 
+    def cancel(self, run_id: str) -> bool:
+        """Persist cancellation before releasing the slot or discarding a late answer."""
+        with self._lock:
+            run = self._find(run_id)
+            if run.state != "running":
+                return False
+            snapshot = replace(run, state="cancelled", finished_at=timestamp())
+        return self._checkpoint(snapshot)
+
     def results(self, run_id: str) -> tuple[EvaluationRow, ...]:
         """Return ordered rows only after the entire run completes."""
         with self._lock:
@@ -169,7 +184,8 @@ class Evaluations:
             row = await self._answer(question, run)
             snapshot = replace(run, rows=[*run.rows, row], errors=run.errors + bool(row.error))
             try:
-                await asyncio.to_thread(self._checkpoint, snapshot)
+                if not await asyncio.to_thread(self._checkpoint, snapshot):
+                    return
             except Exception:  # noqa: BLE001 - attempt a durable failure after a storage fault
                 await asyncio.to_thread(
                     self._checkpoint, replace(run, state="failed", finished_at=timestamp())
@@ -180,15 +196,28 @@ class Evaluations:
             self._checkpoint, replace(run, state="completed", finished_at=timestamp())
         )
 
-    def _checkpoint(self, snapshot: EvaluationRun) -> None:
+    def _checkpoint(self, snapshot: EvaluationRun) -> bool:
         """Keep the live slot reserved if a write fails."""
-        self.store.save(snapshot)
         with self._lock:
+            if self._find(snapshot.id).state == "cancelled":
+                return False
+            self.store.save(snapshot)
             self._runs[snapshot.id] = snapshot
             if snapshot.state != "running":
                 self._active = next(
                     (r.id for r in self._runs.values() if r.state == "running"), None
                 )
+
+        if self.event:
+            self.event(
+                "evaluation_checkpoint",
+                job_id=snapshot.id,
+                state=snapshot.job_state.value,
+                processed=len(snapshot.rows),
+                errors=snapshot.errors,
+                attempts=snapshot.attempts,
+            )
+        return True
 
     async def _answer(self, question: EvaluationQuestion, run: EvaluationRun) -> EvaluationRow:
         started = perf_counter()
@@ -208,7 +237,10 @@ class Evaluations:
         except ApplicationError as error:
             error_code = error.code
         except Exception as error:  # noqa: BLE001 - individual failures must not abort the batch
-            logger.warning("Evaluation question failed (%s)", type(error).__name__)
+            if self.event:
+                self.event("evaluation_question_failed", job_id=run.id, error=type(error).__name__)
+            else:
+                logger.warning("Evaluation question failed (%s)", type(error).__name__)
             error_code = "INTERNAL"
         return EvaluationRow(
             question.id,

@@ -179,3 +179,42 @@ def test_storage_unavailability_has_an_application_error(tmp_path):
     missing = Database(tmp_path / "absent" / "index.db")
     with pytest.raises(InfrastructureError):
         Knowledge(missing).stats()
+
+
+def test_cancelled_evaluation_remains_terminal_when_an_answer_is_in_flight(database):
+    """Late provider results cannot overwrite an accepted cancellation."""
+
+    class Slow:
+        async def answer(self, request, *, evaluation=False):
+            service.cancel(run_id)
+            return Answer("ok", "late")
+
+    store = RunStorage(database)
+    service = Evaluations(Slow(), store)
+    run_id = service.start(QUESTIONS)["id"]
+    asyncio.run(service.run(run_id))
+    run = next(run for run in store.load() if run.id == run_id)
+    assert run.job_state.value == "cancelled"
+    assert not run.rows
+    assert service.start(QUESTIONS)["id"] != run_id
+
+
+def test_cancelled_rebuild_cannot_be_claimed_again(database):
+    """A pending cancellation has a durable terminal state."""
+    from app.application.jobs import Jobs
+    from app.infrastructure.persistence.sqlite.documents import Documents
+    from app.infrastructure.persistence.sqlite.tasks import SQLiteJobs
+
+    executed = []
+    service = Jobs(
+        SQLiteJobs(database),
+        Documents(database),
+        lambda raw: "",
+        {"reindex": lambda job: executed.append(job.id)},
+        lambda *a, **kw: None,
+    )
+    identifier = service.reindex()["task_id"]
+    assert service.cancel(identifier)
+    service.run(identifier)
+    assert not executed
+    assert service.get(identifier)["status"] == "error"
