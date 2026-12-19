@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from threading import Lock
 from time import perf_counter
@@ -92,8 +92,10 @@ class Evaluations:
 
     async def recover(self) -> None:
         """Resume interrupted work from its durable checkpoint."""
-        if self._active:
-            await self.run(self._active)
+        with self._lock:
+            pending = [r.id for r in self._runs.values() if r.state == "running"]
+        for run_id in pending:
+            await self.run(run_id)
 
     def _find(self, run_id: str) -> EvaluationRun:
         run = self._runs.get(run_id)
@@ -140,30 +142,31 @@ class Evaluations:
         return rows
 
     async def run(self, run_id: str) -> None:
-        """Execute pending work and persist its outcome."""
+        """Publish immutable checkpoints only after successful storage writes."""
         with self._lock:
             run = self._find(run_id)
-        try:
-            for question in run.questions[len(run.rows) :]:
-                row = await self._answer(question, run)
-                with self._lock:
-                    run.rows.append(row)
-                    run.errors += bool(row.error)
-                await asyncio.to_thread(self.store.save, run)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - checkpoint failure is terminal for this run
-            run.state = "failed"
-        finally:
-            if run.state == "failed" or len(run.rows) == len(run.questions):
-                await asyncio.to_thread(self._complete, run)
+            if run.state != "running":
+                return
+        for question in run.questions[len(run.rows) :]:
+            row = await self._answer(question, run)
+            snapshot = replace(run, rows=[*run.rows, row], errors=run.errors + bool(row.error))
+            try:
+                await asyncio.to_thread(self._checkpoint, snapshot)
+            except Exception:  # noqa: BLE001 - attempt a durable failure after a storage fault
+                await asyncio.to_thread(self._checkpoint, replace(run, state="failed"))
+                return
+            run = snapshot
+        await asyncio.to_thread(self._checkpoint, replace(run, state="completed"))
 
-    def _complete(self, run: EvaluationRun) -> None:
+    def _checkpoint(self, snapshot: EvaluationRun) -> None:
+        """Keep the live slot reserved if a write fails."""
+        self.store.save(snapshot)
         with self._lock:
-            if run.state != "failed":
-                run.state = "completed"
-            self._active = None
-            self.store.save(run)
+            self._runs[snapshot.id] = snapshot
+            if snapshot.state != "running":
+                self._active = next(
+                    (r.id for r in self._runs.values() if r.state == "running"), None
+                )
 
     async def _answer(self, question: EvaluationQuestion, run: EvaluationRun) -> EvaluationRow:
         started = perf_counter()

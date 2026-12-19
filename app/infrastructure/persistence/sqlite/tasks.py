@@ -5,7 +5,7 @@ import sqlite3
 
 from pydantic import TypeAdapter
 
-from app.application.evaluation import RECENT_RUNS, EvaluationRun
+from app.application.evaluation import RECENT_RUNS, EvaluationRun, RunBusy
 from app.application.jobs import Job, MissingJob, ReindexBusy
 from app.infrastructure.persistence.sqlite.database import Database
 from app.infrastructure.persistence.sqlite.revisions import key
@@ -14,7 +14,7 @@ from app.infrastructure.persistence.sqlite.revisions import key
 class SQLiteJobs:
     """Claim and finalize durable work for a single executor."""
 
-    def __init__(self, db: Database):
+    def __init__(self, db: Database) -> None:
         self.db = db
 
     def schedule(self, task_id: str) -> None:
@@ -93,7 +93,7 @@ _runs = TypeAdapter(EvaluationRun)
 class RunStorage:
     """Keep the latest evaluation checkpoints in insertion order."""
 
-    def __init__(self, db: Database):
+    def __init__(self, db: Database) -> None:
         self.db = db
 
     def load(self) -> list[EvaluationRun]:
@@ -107,11 +107,21 @@ class RunStorage:
     def save(self, run: EvaluationRun) -> None:
         """Checkpoint a run and trim the oldest retained history."""
         with self.db.transaction() as conn:
+            if (
+                run.state == "running"
+                and conn.execute(
+                    """SELECT 1 FROM evaluations WHERE json_extract(payload,'$.state')='running'
+                   AND NOT EXISTS (SELECT 1 FROM evaluations WHERE id=?) LIMIT 1""",
+                    (run.id,),
+                ).fetchone()
+            ):
+                raise RunBusy("Другой прогон уже выполняется.")
             conn.execute(
                 """INSERT INTO evaluations VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload""",
                 (run.id, _runs.dump_json(run).decode()),
             )
             conn.execute(
-                "DELETE FROM evaluations WHERE rowid NOT IN (SELECT rowid FROM evaluations ORDER BY rowid DESC LIMIT ?)",
+                """DELETE FROM evaluations WHERE json_extract(payload,'$.state')!='running'
+                AND rowid NOT IN (SELECT rowid FROM evaluations ORDER BY rowid DESC LIMIT ?)""",
                 (RECENT_RUNS,),
             )
