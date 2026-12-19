@@ -1,7 +1,6 @@
 """Bound the lifetime of PDF parsing in an isolated child process."""
 
 import hashlib
-import subprocess
 import sys
 from pathlib import PurePosixPath
 
@@ -10,6 +9,7 @@ from pydantic import TypeAdapter
 from app.application.jobs import Job
 from app.domain.content import ExtractedDocument
 from app.infrastructure.cache.uploads import UploadedContentCache
+from app.infrastructure.jobs.process import run_bounded
 from app.infrastructure.parsing.uploads import PARSERS, chunk_content
 from app.infrastructure.persistence.sqlite.documents import Documents
 from app.infrastructure.storage.originals import Originals
@@ -43,14 +43,10 @@ class UploadHandler:
     def extract(self, filename: str, raw: bytes) -> ExtractedDocument:
         """Execute the registered extraction capability with bounded PDF isolation."""
         if PARSERS.needs_process(filename):
-            result = subprocess.run(
-                [sys.executable, "-m", "app.infrastructure.jobs.parser", filename],
-                input=raw,
-                capture_output=True,
-                timeout=90,
-                check=True,
+            result = run_bounded(
+                [sys.executable, "-m", "app.infrastructure.jobs.parser", filename], raw, timeout=90
             )
-            return _output.validate_json(result.stdout)
+            return _output.validate_json(result)
         else:
             return PARSERS.extract(filename, raw)
 
