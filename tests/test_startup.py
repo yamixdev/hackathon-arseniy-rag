@@ -253,7 +253,7 @@ def test_reviewed_id_and_failed_access_restriction(office_corpus):
     hit = kb.search("STATUS", company="smartagro")[0]
     assert hit.doc_id == "commands" and hit.owner == "mielta"
     assert hit.locator is not None
-    assert "A1:B2" in hit.locator
+    assert "A2:B2" in hit.locator
     entry["visibility"] = ["mielta"]
     write_json(sidecar, {"documents": [entry]})
     (source / "bad.pdf").write_bytes(b"bad")

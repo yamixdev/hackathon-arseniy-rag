@@ -230,3 +230,26 @@ def test_chunk_coordinates_exclude_unrelated_source_blocks():
     chunks = chunks_from_blocks(blocks, size=120, overlap=10)
     assert chunks[0].locator == "paragraph:1"
     assert chunks[-1].locator == "paragraph:2"
+
+
+def test_spreadsheet_fragments_identify_their_actual_cells(tmp_path):
+    """Two data rows retain their own cell ranges and a repeated header."""
+    from openpyxl import Workbook
+
+    from app.infrastructure.parsing.index_export import spreadsheet_blocks
+
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "Commands"
+    sheet.append(["Command", "Value"])
+    sheet.append(["STATUS", 1])
+    sheet.append(["RESET", 2])
+    path = tmp_path / "commands.xlsx"
+    book.save(path)
+    book.close()
+    chunks = chunks_from_blocks(spreadsheet_blocks(path))
+    status = next(c for c in chunks if "STATUS" in c.text)
+    reset = next(c for c in chunks if "RESET" in c.text)
+    assert status.locator == "worksheet:Commands!A1:B1,Commands!A2:B2"
+    assert reset.locator == "worksheet:Commands!A1:B1,Commands!A3:B3"
+    assert "Command" in reset.text

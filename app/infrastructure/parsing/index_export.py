@@ -164,7 +164,10 @@ def export_documents(
             if file_hash(directory / artifact) != metadata["artifact_hashes"][artifact]:
                 raise ValueError(f"Modified conversion artifact: {identity}/{artifact}")
         blocks = json.loads((directory / "blocks.json").read_text(encoding="utf-8"))
-        _locations(blocks, directory, metadata)
+        if entry["format"] == "xlsx":
+            blocks = spreadsheet_blocks(source)
+        else:
+            _locations(blocks, directory, metadata)
         documents.append(
             IndexedDocument(
                 id=identity,
@@ -186,3 +189,47 @@ def export_documents(
     if not documents or len({d.id for d in documents}) != len(documents):
         raise ValueError("Index must contain documents with unique IDs")
     return documents
+
+
+def spreadsheet_blocks(source: Path) -> list[dict]:
+    """Expose each data row with its exact cells and the repeated header range."""
+    from openpyxl import load_workbook
+    from openpyxl.utils.cell import get_column_letter
+
+    book = load_workbook(source, read_only=True, data_only=True)
+    blocks = []
+    try:
+        for sheet in book:
+            rows = [
+                (n, list(row))
+                for n, row in enumerate(sheet.iter_rows(values_only=True), 1)
+                if any(v is not None for v in row)
+            ]
+            if not rows:
+                continue
+            header_no, header = rows[0]
+            width = max(len(row) for _, row in rows)
+            last = get_column_letter(width)
+
+            def line(values: list) -> str:
+                return (
+                    "| "
+                    + " | ".join("" if v is None else str(v).replace("|", "\\|") for v in values)
+                    + " |"
+                )
+
+            for row_no, values in rows[1:] or rows:
+                prefix = f"{sheet.title}!A{header_no}:{last}{header_no}"
+                coordinates = f"{sheet.title}!A{row_no}:{last}{row_no}"
+                blocks.append(
+                    {
+                        "text": line(header) + "\n" + line(["---"] * width) + "\n" + line(values),
+                        "page": None,
+                        "section": sheet.title,
+                        "kind": "table",
+                        "ref": f"worksheet:{prefix},{coordinates}",
+                    }
+                )
+    finally:
+        book.close()
+    return blocks
