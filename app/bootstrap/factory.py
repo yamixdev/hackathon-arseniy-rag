@@ -12,9 +12,11 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
 from app.application.answering import AnswerQuestion
+from app.application.catalog import Catalog
 from app.application.errors import ApplicationError
 from app.application.evaluation import Evaluations
 from app.application.jobs import Jobs
+from app.application.search import Search
 from app.bootstrap.config import VERSION, Settings
 from app.infrastructure.ai.llm import LLMClient
 from app.infrastructure.ai.prompts import SYSTEM_PROMPT
@@ -49,6 +51,8 @@ def create_app(
             app.state.settings = settings
             app.state.knowledge = Knowledge(database)
             app.state.documents = Documents(database)
+            app.state.catalog = Catalog(app.state.documents, app.state.documents)
+            app.state.search = Search(app.state.knowledge)
             originals = Originals(database.path)
             documents = app.state.documents
             app.state.jobs = Jobs(

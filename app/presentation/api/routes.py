@@ -10,7 +10,6 @@ from fastapi import APIRouter, Query, Request
 from app.application.models import AskCommand, History
 from app.application.validation import source
 from app.domain.access import SearchScope
-from app.presentation.errors import ApiError
 from app.presentation.schemas.ask import AskRequest, AskResponse, CompanyId, CorpusId, Source
 from app.presentation.schemas.search import SearchResponse
 
@@ -78,12 +77,7 @@ def search(
     top_k: Annotated[int, Query(ge=1, le=8)] = 8,
 ) -> SearchResponse:
     """Retrieve ranked candidates within the requested scope and date."""
-    if not q.strip():
-        raise ApiError(400, "BAD_REQUEST", "Введите запрос для поиска.")
-    knowledge = request.app.state.knowledge
-    fragments = knowledge.search(q, company, top_k, scope=SearchScope(corpus_id), as_of=as_of)
-    if not fragments and not knowledge.stats(corpus_id)["chunks"]:
-        raise ApiError(503, "INDEX_NOT_READY", "Загрузите индекс базы знаний или запустите демо.")
+    fragments = request.app.state.search.search(q, company, top_k, SearchScope(corpus_id), as_of)
     return SearchResponse(
         items=[Source(**asdict(source(number, row))) for number, row in enumerate(fragments, 1)]
     )
