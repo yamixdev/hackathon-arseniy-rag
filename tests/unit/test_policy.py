@@ -73,3 +73,14 @@ def test_unavailable_answer_cache_remains_best_effort(tmp_path):
     cache = SQLiteAnswerCache(Database(tmp_path / "absent" / "cache.db"))
     with pytest.raises(CacheError):
         cache.get("key")
+
+
+def test_subject_grants_validate_their_own_identity():
+    """Invalid grants fail before reaching an HTTP or persistence adapter."""
+    from app.domain.access import AccessGrant
+    from app.domain.errors import DomainError
+
+    with pytest.raises(DomainError):
+        AccessGrant("", frozenset({"mielta"}))
+    with pytest.raises(DomainError):
+        AccessGrant("employee", frozenset({"unknown"}))

@@ -1,6 +1,7 @@
 """Retain versioned parser-neutral extraction separately from uploaded originals."""
 
 import hashlib
+import json
 from importlib.metadata import version
 from pathlib import Path
 from uuid import uuid4
@@ -29,8 +30,12 @@ class UploadedContentCache:
         """Read a compatible extraction without requiring a parser instance."""
         path = self._path(digest, suffix)
         try:
-            return _codec.validate_json(path.read_bytes())
-        except (OSError, ValueError):
+            envelope = json.loads(path.read_bytes())
+            payload = envelope["content"].encode("utf-8")
+            if hashlib.sha256(payload).hexdigest() != envelope["sha256"]:
+                return None
+            return _codec.validate_json(payload)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return None
 
     def put(self, digest: str, suffix: str, content: ExtractedDocument) -> None:
@@ -39,7 +44,12 @@ class UploadedContentCache:
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_name(uuid4().hex)
         try:
-            temporary.write_bytes(_codec.dump_json(content))
+            payload = _codec.dump_json(content)
+            envelope = {
+                "sha256": hashlib.sha256(payload).hexdigest(),
+                "content": payload.decode("utf-8"),
+            }
+            temporary.write_text(json.dumps(envelope, ensure_ascii=False), encoding="utf-8")
             temporary.replace(path)
         finally:
             temporary.unlink(missing_ok=True)
