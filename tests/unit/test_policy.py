@@ -62,3 +62,14 @@ def test_subject_grants_are_distinct_from_search_filters():
     assert not grant.scope("north", "agrodinamika").allowed
     with pytest.raises(DomainError):
         grant.scope("south")
+
+
+def test_unavailable_answer_cache_remains_best_effort(tmp_path):
+    """Storage error translation must preserve the optional cache contract."""
+    from app.application.errors import CacheError
+    from app.infrastructure.cache.answers import SQLiteAnswerCache
+    from app.infrastructure.persistence.sqlite.database import Database
+
+    cache = SQLiteAnswerCache(Database(tmp_path / "absent" / "cache.db"))
+    with pytest.raises(CacheError):
+        cache.get("key")

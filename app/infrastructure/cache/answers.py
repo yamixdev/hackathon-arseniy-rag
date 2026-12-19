@@ -4,7 +4,7 @@ import sqlite3
 
 from pydantic import TypeAdapter
 
-from app.application.errors import CacheError
+from app.application.errors import CacheError, InfrastructureError
 from app.application.models import Answer
 from app.infrastructure.persistence.sqlite.database import Database
 
@@ -22,14 +22,14 @@ class SQLiteAnswerCache:
         try:
             raw = self.get_cached(key)
             return _codec.validate_json(raw) if raw else None
-        except (sqlite3.Error, ValueError) as error:
+        except (sqlite3.Error, InfrastructureError, ValueError) as error:
             raise CacheError from error
 
     def put(self, key: str, value: Answer) -> None:
         """Write a value to durable local storage."""
         try:
             self.cache(key, _codec.dump_json(value).decode())
-        except sqlite3.Error as error:
+        except (sqlite3.Error, InfrastructureError) as error:
             raise CacheError from error
 
     def get_cached(self, cache_key: str) -> str | None:
