@@ -2,6 +2,7 @@
 
 import json
 import re
+import sqlite3
 from datetime import date
 
 import snowballstemmer
@@ -97,6 +98,14 @@ VISIBLE = f"""EXISTS (
 
 DEFAULT_SCOPE = SearchScope()
 
+_EFFECTIVE = """
+    d.deleted=0 AND d.corpus_id=:corpus AND d.status='indexed'
+    AND json_array_length(d.visibility)>0
+    AND r.id=(SELECT id FROM revisions WHERE doc_id=d.id AND valid_from<=:day
+        ORDER BY valid_from DESC,id DESC LIMIT 1)
+    AND (r.valid_to IS NULL OR :day<r.valid_to)
+"""
+
 
 class Knowledge:
     """Read scoped FTS5 candidates and corpus diagnostics."""
@@ -104,15 +113,16 @@ class Knowledge:
     def __init__(self, database: Database) -> None:
         self.db = database
 
-    def stats(self, corpus_id: str = "default") -> dict:
-        """Count indexed documents and their latest stored chunks."""
+    def stats(self, corpus_id: str = "default", *, as_of: date | None = None) -> dict:
+        """Distinguish current availability from the total stored index size."""
         with self.db.connect() as db:
             row = db.execute(
-                """SELECT count(DISTINCT d.id) AS documents,count(c.id) AS chunks,
-                max(d.created_at) AS indexed_at FROM documents d JOIN chunks c ON c.doc_id=d.id
-                WHERE d.status='indexed' AND d.deleted=0 AND d.corpus_id=? AND c.revision=(
-                SELECT id FROM revisions WHERE doc_id=d.id ORDER BY id DESC LIMIT 1)""",
-                (corpus_id,),
+                f"""SELECT count(DISTINCT d.id) AS documents,count(c.id) AS chunks,
+                (SELECT count(*) FROM chunks sc JOIN documents sd ON sd.id=sc.doc_id
+                  WHERE sd.corpus_id=:corpus AND sd.status='indexed' AND sd.deleted=0) AS stored_chunks,
+                max(r.created_at) AS indexed_at FROM documents d JOIN revisions r ON r.doc_id=d.id
+                JOIN chunks c ON c.revision=r.id WHERE {_EFFECTIVE}""",
+                {"corpus": corpus_id, "day": (as_of or date.today()).isoformat()},
             ).fetchone()
         stats = dict(row)
         if stats["indexed_at"]:
@@ -124,10 +134,10 @@ class Knowledge:
         with self.db.connect() as db:
             counts = dict(
                 db.execute(
-                    """SELECT v.value, count(DISTINCT d.id)
-                    FROM documents d, json_each(d.visibility) v
-                    WHERE d.deleted=0 AND d.corpus_id=? AND d.status = 'indexed' GROUP BY v.value""",
-                    (corpus_id,),
+                    f"""SELECT v.value, count(DISTINCT d.id)
+                    FROM documents d JOIN revisions r ON r.doc_id=d.id, json_each(d.visibility) v
+                    WHERE {_EFFECTIVE} GROUP BY v.value""",
+                    {"corpus": corpus_id, "day": date.today().isoformat()},
                 ).fetchall()
             )
         return [
@@ -175,9 +185,21 @@ class Knowledge:
                     "day": (as_of or date.today()).isoformat(),
                     "expression": " OR ".join(f'"{term}"' for term in sorted(query_terms)),
                     "company": company,
-                    "limit": max(50, k),
+                    # Bound duplicate-heavy scans without fetching the entire result set.
+                    "limit": max(50, 10 * k),
                 },
-            ).fetchall()
+            )
+            return self._distinct_hits(rows, k, company, permissions, query_terms)
+
+    @staticmethod
+    def _distinct_hits(
+        rows: sqlite3.Cursor,
+        k: int,
+        company: str | None,
+        permissions: set[str],
+        query_terms: set[str],
+    ) -> list[Fragment]:
+        """Stop streaming as soon as the requested unique window is full."""
         fragments = []
         seen = set()
         for row in rows:

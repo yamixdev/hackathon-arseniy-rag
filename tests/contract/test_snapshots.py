@@ -53,3 +53,22 @@ def test_missing_returns_without_restoring_manual_deletion(store):
     assert not search.search("manual", "mielta")
     assert docs.restore("manual")
     assert search.search("manual", "mielta")
+
+
+def test_index_readiness_distinguishes_stored_and_effective_chunks(store):
+    from datetime import date
+
+    docs, search = store
+    docs.import_documents(
+        [
+            record("past", valid_to=date(2000, 1, 1)),
+            record("future", valid_from=date(2099, 1, 1), visibility=["mielta"]),
+        ],
+        if_empty=False,
+    )
+    assert search.stats()["chunks"] == 0
+    assert search.stats()["stored_chunks"] == 2
+    assert search.stats(as_of=date(1999, 12, 31))["chunks"] == 1
+    assert search.stats(as_of=date(2000, 1, 1))["chunks"] == 0
+    assert search.stats(as_of=date(2099, 1, 1))["documents"] == 1
+    assert sum(c["documents"] for c in search.companies()) == 0
