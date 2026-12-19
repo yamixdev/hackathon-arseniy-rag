@@ -4,7 +4,7 @@ import json
 import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from app.application.documents import Publication, publish_batch
 from app.application.jobs import Upload
@@ -26,6 +26,13 @@ class Documents(Catalog):
         document = key(doc_id, corpus_id)
         with self.db.transaction() as db:
             if action == "purge":
+                db.execute(
+                    "INSERT OR REPLACE INTO artifact_garbage "
+                    "SELECT d.corpus_id,d.logical_id,d.source_path,p.snapshot_path "
+                    "FROM documents d JOIN corpus_publications p ON p.corpus_id=d.corpus_id "
+                    "WHERE d.id=? AND d.deleted<>0",
+                    (document,),
+                )
                 db.execute(
                     """INSERT OR IGNORE INTO garbage SELECT content_hash FROM revisions
                     WHERE doc_id=? AND content_hash IS NOT NULL AND EXISTS(
@@ -63,7 +70,19 @@ class Documents(Catalog):
         from app.infrastructure.storage.originals import Originals
 
         originals = Originals(self.db.path)
+        from app.infrastructure.storage.snapshots import Snapshots
+
         with self.db.transaction() as db:
+            artifacts = db.execute("SELECT * FROM artifact_garbage").fetchall()
+            for item in artifacts:
+                snapshot = Path(item["snapshot_path"])
+                Snapshots(snapshot.parent.parent).purge_document(
+                    item["doc_id"], item["source_path"]
+                )
+                db.execute(
+                    "DELETE FROM artifact_garbage WHERE corpus_id=? AND doc_id=?",
+                    (item["corpus_id"], item["doc_id"]),
+                )
             for row in db.execute("SELECT digest FROM garbage").fetchall():
                 digest = row[0]
                 referenced = db.execute(
@@ -73,6 +92,9 @@ class Documents(Catalog):
                 ).fetchone()
                 if not referenced:
                     originals.path(digest).unlink(missing_ok=True)
+                    for item in artifacts:
+                        snapshot = Path(item["snapshot_path"])
+                        Snapshots(snapshot.parent.parent).purge_cache(digest)
                 db.execute("DELETE FROM garbage WHERE digest=?", (digest,))
 
     def queue_upload(self, upload: Upload) -> None:

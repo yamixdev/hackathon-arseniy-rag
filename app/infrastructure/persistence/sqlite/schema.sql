@@ -109,3 +109,10 @@ CREATE TABLE IF NOT EXISTS corpus_publications (
     snapshot_path TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+
+CREATE TABLE IF NOT EXISTS artifact_garbage (
+    corpus_id TEXT NOT NULL, doc_id TEXT NOT NULL, source_path TEXT NOT NULL,
+    snapshot_path TEXT NOT NULL,
+    PRIMARY KEY(corpus_id,doc_id)
+);

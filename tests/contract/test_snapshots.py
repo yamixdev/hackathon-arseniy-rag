@@ -153,3 +153,15 @@ def test_restart_repairs_files_from_committed_snapshot(publication):
     (work / "published-manifest.json").write_text("interrupted", encoding="utf-8")
     ingest_directory(source, work, database.path)
     assert (work / "index.json").read_bytes() == original
+
+
+def test_offline_purge_removes_managed_derived_content(publication):
+    """Erasure covers prepared artifacts while leaving the supplied source alone."""
+    source, work, database = publication
+    documents = Documents(database)
+    identifier = documents.list_documents(None, None, None, 50, 0)["items"][0]["id"]
+    assert documents.delete(identifier)
+    assert documents.purge(identifier)
+    assert (source / "a.xlsx").is_file()
+    assert not any("Initial" in p.read_text(encoding="utf-8") for p in work.rglob("*.md"))
+    assert not any("Initial" in p.read_text(encoding="utf-8") for p in work.rglob("index.json"))
