@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.application.answering import AnswerQuestion
 from app.application.catalog import Catalog
+from app.application.documents import UploadPolicy
 from app.application.evaluation import Evaluations
 from app.application.jobs import Jobs
 from app.application.search import Search
@@ -24,6 +25,7 @@ from app.infrastructure.ai.prompts import SYSTEM_PROMPT
 from app.infrastructure.cache.answers import SQLiteAnswerCache
 from app.infrastructure.jobs.parser import UploadHandler
 from app.infrastructure.observability.events import configure, observe
+from app.infrastructure.parsing.uploads import PARSERS
 from app.infrastructure.persistence.sqlite.catalog import Catalog as SQLiteCatalog
 from app.infrastructure.persistence.sqlite.database import Database
 from app.infrastructure.persistence.sqlite.documents import Documents
@@ -66,6 +68,7 @@ def create_app(
                     "reindex": lambda job: documents.rebuild_search(),
                 },
                 structlog.get_logger().info,
+                policy=UploadPolicy(frozenset(PARSERS.parsers)),
             )
             app.state.llm = LLMClient(settings, client)
             app.state.answers = AnswerQuestion(

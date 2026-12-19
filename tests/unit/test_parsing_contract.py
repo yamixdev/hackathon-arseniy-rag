@@ -20,3 +20,11 @@ def test_registered_parser_does_not_depend_on_chunking():
     assert chunks[0].page == 7
     assert chunks[0].locator is not None
     assert "custom:1" in chunks[0].locator
+
+
+def test_new_binary_format_is_a_channel_policy_without_application_changes():
+    """Registering a format only changes the composition of its upload channel."""
+    from app.application.documents import UploadPolicy
+
+    policy = UploadPolicy(frozenset({".sample"}), frozenset())
+    policy.validate("guide.sample", b"\xff")

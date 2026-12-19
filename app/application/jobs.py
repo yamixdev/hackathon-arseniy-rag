@@ -7,7 +7,7 @@ from time import monotonic, sleep
 from typing import Protocol
 from uuid import uuid4
 
-from app.application.documents import validate_upload
+from app.application.documents import DEFAULT_UPLOAD_POLICY, UploadPolicy
 from app.application.errors import ApplicationError
 from app.domain.access import visibility as normalize_visibility
 from app.domain.documents import corpus
@@ -97,7 +97,9 @@ class Jobs:
         save: Callable[[bytes], str],
         handlers: dict[str, Callable[[Job], None]],
         event: Callable[..., None],
+        policy: UploadPolicy = DEFAULT_UPLOAD_POLICY,
     ) -> None:
+        self.policy = policy
         self.store = store
         self.documents = documents
         self.save = save
@@ -116,7 +118,7 @@ class Jobs:
         owner: str | None = None,
     ) -> str:
         """Store the original before returning the new document ID."""
-        validate_upload(filename, raw)
+        self.policy.validate(filename, raw)
         corpus(corpus_id)
         visibility = normalize_visibility(visibility)
         digest = self.save(raw)

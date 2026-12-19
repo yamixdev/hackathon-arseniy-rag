@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Protocol
 
@@ -66,18 +67,36 @@ class BadUpload(ApplicationError):
 MAX_FILE_SIZE = 10 * 1024 * 1024
 
 
-def validate_upload(filename: str, raw: bytes) -> None:
-    """Reject unsupported and empty files before queueing work."""
+TEXT_FORMATS = frozenset({".md", ".txt"})
+UPLOAD_FORMATS = TEXT_FORMATS | {".pdf"}
 
-    extension = PurePosixPath(filename).suffix.lower()
-    if extension not in {".md", ".txt", ".pdf"} or len(filename) > 250:
-        raise BadUpload("Загрузите PDF с текстовым слоем, Markdown или TXT.")
-    if not raw or len(raw) > MAX_FILE_SIZE:
-        raise BadUpload("Размер файла должен быть от 1 байта до 10 МиБ.")
-    if extension != ".pdf":
-        try:
-            text = raw.decode("utf-8-sig")
-        except UnicodeDecodeError as error:
-            raise BadUpload("Текстовый файл должен быть в UTF-8.") from error
-        if not text.strip():
-            raise BadUpload("Файл не содержит текста.")
+
+@dataclass(frozen=True)
+class UploadPolicy:
+    """Channel capabilities configured at composition, independent of parser implementation."""
+
+    formats: frozenset[str] = UPLOAD_FORMATS
+    text_formats: frozenset[str] = TEXT_FORMATS
+
+    def validate(self, filename: str, raw: bytes) -> None:
+        """Reject unsupported, empty and incorrectly encoded uploads."""
+        extension = PurePosixPath(filename).suffix.lower()
+        if extension not in self.formats or len(filename) > 250:
+            raise BadUpload("Загрузите PDF с текстовым слоем, Markdown или TXT.")
+        if not raw or len(raw) > MAX_FILE_SIZE:
+            raise BadUpload("Размер файла должен быть от 1 байта до 10 МиБ.")
+        if extension in self.text_formats:
+            try:
+                text = raw.decode("utf-8-sig")
+            except UnicodeDecodeError as error:
+                raise BadUpload("Текстовый файл должен быть в UTF-8.") from error
+            if not text.strip():
+                raise BadUpload("Файл не содержит текста.")
+
+
+DEFAULT_UPLOAD_POLICY = UploadPolicy()
+
+
+def validate_upload(filename: str, raw: bytes) -> None:
+    """Preserve the default public upload contract."""
+    DEFAULT_UPLOAD_POLICY.validate(filename, raw)
