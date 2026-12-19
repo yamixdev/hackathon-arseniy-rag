@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.application.answering import AnswerQuestion
 from app.application.catalog import Catalog
+from app.application.diagnostics import Diagnostics, ModelStatus
 from app.application.documents import UploadPolicy
 from app.application.evaluation import Evaluations
 from app.application.jobs import Jobs
@@ -86,28 +87,16 @@ def create_app(
                 Evaluations, app.state.answers, RunStorage(database), structlog.get_logger().info
             )
 
-            def health(corpus_id: str) -> dict:
-                """Project process configuration and the selected index readiness."""
-                stats = app.state.knowledge.stats(corpus_id)
-                configured = settings.llm_configured
-                reachable = app.state.llm.reachable
-                return {
-                    "status": "ok"
-                    if stats["chunks"] and configured and reachable is not False
-                    else "degraded",
-                    "version": VERSION,
-                    "process": "alive",
-                    "index_ready": bool(stats["chunks"]),
-                    "generation_mode": "model"
-                    if configured
-                    else ("extract" if settings.llm_mode == "mock" else "configuration_error"),
-                    "index": stats,
-                    "llm": {
-                        "configured": configured,
-                        "model": settings.llm_model,
-                        "reachable": reachable,
-                    },
-                }
+            diagnostics = Diagnostics(
+                app.state.knowledge,
+                lambda: ModelStatus(
+                    settings.llm_configured,
+                    settings.llm_mode == "real",
+                    settings.llm_model,
+                    app.state.llm.reachable,
+                ),
+                VERSION,
+            )
 
             app.state.services = Services(
                 app.state.answers,
@@ -115,7 +104,7 @@ def create_app(
                 app.state.search,
                 app.state.evaluations,
                 app.state.jobs,
-                health,
+                diagnostics.health,
                 app.state.knowledge.companies,
                 AccessGrant("trusted-local", COMPANY_IDS),
             )
