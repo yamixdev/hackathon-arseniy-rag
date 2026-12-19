@@ -20,8 +20,8 @@ class Documents(Catalog):
     def _change(self, doc_id: str, corpus_id: str, action: str) -> bool:
         statements = {
             "delete": "UPDATE documents SET deleted=1 WHERE id=? AND deleted=0",
-            "restore": "UPDATE documents SET deleted=0 WHERE id=? AND deleted=1",
-            "purge": "DELETE FROM documents WHERE id=? AND deleted=1",
+            "restore": "UPDATE documents SET deleted=0 WHERE id=? AND deleted<>0",
+            "purge": "DELETE FROM documents WHERE id=? AND deleted<>0",
         }
         document = key(doc_id, corpus_id)
         with self.db.transaction() as db:
@@ -29,8 +29,8 @@ class Documents(Catalog):
                 db.execute(
                     """INSERT OR IGNORE INTO garbage SELECT content_hash FROM revisions
                     WHERE doc_id=? AND content_hash IS NOT NULL AND EXISTS(
-                    SELECT 1 FROM documents WHERE id=? AND deleted=1)
-                    UNION SELECT content_hash FROM documents WHERE id=? AND deleted=1 AND content_hash IS NOT NULL""",
+                    SELECT 1 FROM documents WHERE id=? AND deleted<>0)
+                    UNION SELECT content_hash FROM documents WHERE id=? AND deleted<>0 AND content_hash IS NOT NULL""",
                     (document, document, document),
                 )
             if not db.execute(statements[action], (document,)).rowcount:
@@ -220,7 +220,7 @@ class SQLitePublication:
         ).fetchall()
         for row in rows:
             if row["logical_id"] not in active:
-                self.db.execute("UPDATE documents SET deleted=1 WHERE id=?", (row[0],))
+                self.db.execute("UPDATE documents SET deleted=2 WHERE id=?", (row[0],))
                 self.db.execute(
                     "INSERT INTO document_events(doc_id,action) VALUES(?,'missing')", (row[0],)
                 )
@@ -236,7 +236,7 @@ class SQLitePublication:
         doc_type=excluded.doc_type,visibility=excluded.visibility,pages=excluded.pages,
         ocr_used=excluded.ocr_used,doc_date=excluded.doc_date,counterparty=excluded.counterparty,
         owner=excluded.owner,content_hash=excluded.content_hash,status='indexed',
-        deleted=CASE WHEN (SELECT action FROM document_events WHERE doc_id=excluded.id ORDER BY rowid DESC LIMIT 1)='missing' THEN 0 ELSE deleted END,
+        deleted=CASE WHEN documents.deleted=2 THEN 0 ELSE documents.deleted END,
         created_at=CURRENT_TIMESTAMP""",
             (
                 document,

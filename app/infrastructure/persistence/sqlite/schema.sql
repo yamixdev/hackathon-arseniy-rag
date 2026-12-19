@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS documents (
     id TEXT PRIMARY KEY,
     logical_id TEXT NOT NULL,
     corpus_id TEXT NOT NULL,
-    deleted INTEGER NOT NULL DEFAULT 0,
+    deleted INTEGER NOT NULL DEFAULT 0, -- 0 active, 1 manually deleted, 2 absent from mirror
     owner TEXT,
     title TEXT NOT NULL,
     source_path TEXT NOT NULL,

@@ -34,3 +34,22 @@ def test_moved_folder_still_retires_missing_files(store):
     assert not search.search("old")
     assert search.search("other")
     assert search.search("kept")
+
+
+def test_missing_returns_without_restoring_manual_deletion(store):
+    docs, search = store
+    docs.import_documents([record("back"), record("manual")], if_empty=False, source_root="here")
+    assert docs.delete("manual")
+    docs.import_documents([record("kept")], if_empty=False, source_root="here")
+    entries = [{"id": name, "visibility": ["mielta"]} for name in ("back", "manual")]
+    docs.restrict_access("default", entries)
+    docs.import_documents(
+        [record(e["id"], visibility=e["visibility"]) for e in entries],
+        if_empty=False,
+        source_root="here",
+    )
+    assert search.search("back", "mielta")
+    assert not search.search("back", "smartagro")
+    assert not search.search("manual", "mielta")
+    assert docs.restore("manual")
+    assert search.search("manual", "mielta")
