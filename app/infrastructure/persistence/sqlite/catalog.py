@@ -9,6 +9,8 @@ from app.infrastructure.persistence.sqlite.revisions import key
 
 DOCUMENT_FIELDS = """d.logical_id AS id,d.corpus_id,d.owner,d.title, d.doc_type, d.visibility, d.pages, d.ocr_used,
     d.status, d.doc_date, d.counterparty,
+    (SELECT valid_from FROM revisions WHERE doc_id=d.id ORDER BY id DESC LIMIT 1) AS valid_from,
+    (SELECT valid_to FROM revisions WHERE doc_id=d.id ORDER BY id DESC LIMIT 1) AS valid_to,
     (SELECT count(*) FROM chunks c WHERE c.doc_id=d.id AND c.revision=(SELECT max(id) FROM revisions WHERE doc_id=d.id)) AS chunks"""
 
 
@@ -57,8 +59,8 @@ class Catalog:
         with self.db.connect() as db:
             db.execute("BEGIN")
             row = db.execute(
-                f"SELECT {DOCUMENT_FIELDS} FROM documents d WHERE d.id = ? AND d.deleted=0",
-                (key(doc_id, corpus_id),),
+                f"SELECT {DOCUMENT_FIELDS} FROM documents d WHERE d.id = :id AND d.deleted=0 AND {VISIBLE}",
+                {"id": key(doc_id, corpus_id), "company": None},
             ).fetchone()
             if row is None:
                 return None

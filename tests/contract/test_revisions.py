@@ -93,3 +93,20 @@ def test_public_date_and_corpus_selection(tmp_path):
             client.post("/api/ask", json={"question": "q", "corpus_id": "../bad"}).status_code
             == 422
         )
+
+
+def test_revoked_document_is_unavailable_by_identifier(tmp_path):
+    """A direct identifier must not bypass a pending access restriction."""
+    from fastapi.testclient import TestClient
+
+    from app.bootstrap.config import Settings
+    from app.main import create_app
+
+    database = Database(tmp_path / "access.db")
+    database.initialize()
+    documents = Documents(database)
+    documents.import_documents([record()], if_empty=False)
+    documents.restrict_access("default", [{"id": "manual", "visibility": ["mielta"]}])
+    with TestClient(create_app(Settings(db_path=database.path, _env_file=None))) as client:
+        assert client.get("/api/documents").json()["total"] == 0
+        assert client.get("/api/documents/manual").status_code == 404
