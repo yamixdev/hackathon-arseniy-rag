@@ -13,6 +13,7 @@ MARKDOWN = re.compile(r"([\\`*_{}\[\]<>])")
 
 
 def source(number: int, fragment: Fragment) -> Source:
+    """Project one numbered passage with its original coordinates."""
     return Source(
         id=number,
         chunk_id=fragment.chunk_id,
@@ -31,6 +32,7 @@ def source(number: int, fragment: Fragment) -> Source:
 
 
 def excerpt(text: str, limit: int) -> str:
+    """Compact whitespace and truncate near a word boundary."""
     compact = " ".join(text.split())
     if len(compact) <= limit:
         return compact
@@ -40,6 +42,7 @@ def excerpt(text: str, limit: int) -> str:
 
 
 def no_answer() -> Answer:
+    """Return a refusal without unsupported citations."""
     return Answer(
         status="no_answer",
         answer_md="В предоставленных документах нет информации для ответа. "
@@ -48,6 +51,7 @@ def no_answer() -> Answer:
 
 
 def extract(fragments: Sequence[Fragment], message: str) -> Answer:
+    """Quote up to three passages with escaped Markdown."""
     bullets = []
     sources = []
     for number, fragment in enumerate(fragments[:3], 1):
@@ -64,6 +68,7 @@ def extract(fragments: Sequence[Fragment], message: str) -> Answer:
 
 
 def render(generation: Generation, fragments: Sequence[Fragment]) -> Answer:
+    """Reject inconsistent references and renumber citations in reading order."""
     if generation.missing:
         return no_answer()
     text = generation.answer.strip()

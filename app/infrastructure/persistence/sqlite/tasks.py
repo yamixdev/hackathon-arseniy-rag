@@ -12,10 +12,13 @@ from app.infrastructure.persistence.sqlite.revisions import key
 
 
 class SQLiteJobs:
+    """Claim and finalize durable work for a single executor."""
+
     def __init__(self, db: Database):
         self.db = db
 
     def schedule(self, task_id: str) -> None:
+        """Reject concurrent rebuilds through the database constraint."""
         try:
             with self.db.transaction() as conn:
                 conn.execute(
@@ -26,6 +29,7 @@ class SQLiteJobs:
             raise ReindexBusy("Переиндексация уже запущена.") from exc
 
     def pending(self) -> list[str]:
+        """Requeue interrupted work once during process startup."""
         with self.db.transaction() as conn:
             conn.execute("UPDATE jobs SET state='retrying' WHERE state='running'")
             return [
@@ -36,6 +40,7 @@ class SQLiteJobs:
             ]
 
     def claim(self, task_id: str) -> Job | None:
+        """Atomically acquire one pending task and increment its attempt count."""
         with self.db.transaction() as conn:
             row = conn.execute(
                 """UPDATE jobs SET state='running',attempts=attempts+1,updated_at=CURRENT_TIMESTAMP
@@ -45,6 +50,7 @@ class SQLiteJobs:
             return Job(task_id, row[0], json.loads(row[1]), row[2]) if row else None
 
     def finish(self, job: Job, error: str | None) -> None:
+        """Reconcile the job outcome with an already committed upload."""
         with self.db.transaction() as conn:
             success = error is None
             if job.kind == "upload":
@@ -69,6 +75,7 @@ class SQLiteJobs:
             )
 
     def status(self, task_id: str) -> str:
+        """Read the most recent externally visible state."""
         with self.db.connect() as conn:
             row = conn.execute(
                 "SELECT state FROM jobs WHERE id=? AND kind='reindex'", (task_id,)
@@ -84,10 +91,13 @@ _runs = TypeAdapter(EvaluationRun)
 
 
 class RunStorage:
+    """Keep the latest evaluation checkpoints in insertion order."""
+
     def __init__(self, db: Database):
         self.db = db
 
     def load(self) -> list[EvaluationRun]:
+        """Read persisted runs in creation order."""
         with self.db.connect() as conn:
             return [
                 _runs.validate_json(row[0])
@@ -95,6 +105,7 @@ class RunStorage:
             ]
 
     def save(self, run: EvaluationRun) -> None:
+        """Checkpoint a run and trim the oldest retained history."""
         with self.db.transaction() as conn:
             conn.execute(
                 """INSERT INTO evaluations VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload""",

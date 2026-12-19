@@ -20,6 +20,8 @@ def _public_document(row: sqlite3.Row) -> dict:
 
 
 class Catalog:
+    """Read catalog metadata without starting a write transaction."""
+
     def __init__(self, database: Database) -> None:
         self.db = database
 
@@ -32,6 +34,7 @@ class Catalog:
         offset: int,
         corpus_id: str = "default",
     ) -> dict:
+        """Filter and paginate a single corpus."""
         conditions = f"""WHERE d.corpus_id=:corpus AND d.deleted=0 AND {VISIBLE} AND (:doc_type IS NULL OR d.doc_type = :doc_type)"""
         filters = {"corpus": corpus_id, "company": company, "doc_type": doc_type}
         with self.db.connect() as db:
@@ -50,6 +53,7 @@ class Catalog:
         return {"items": [_public_document(row) for row in rows], "total": row[0]}
 
     def get(self, doc_id: str, corpus_id: str = "default") -> dict | None:
+        """Load a retained record by its public identifier."""
         with self.db.connect() as db:
             db.execute("BEGIN")
             row = db.execute(

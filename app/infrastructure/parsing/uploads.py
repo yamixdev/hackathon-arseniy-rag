@@ -15,9 +15,11 @@ HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$")
 
 
 def text_chunks(text: str, page: int | None = None) -> list[IndexedChunk]:
+    """Split at headings and preserve line ranges and page numbers."""
     chunks = []
 
     def append_section(lines: list[tuple[int, str]], title: str | None, heading_line: int) -> None:
+        """Emit overlapping word windows, including standalone headings."""
         words = [(n, word) for n, line in lines for word in line.split()]
         if not words and title:
             words = [(heading_line, word) for word in title.split()]

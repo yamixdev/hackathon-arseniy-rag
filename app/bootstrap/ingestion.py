@@ -61,6 +61,7 @@ def ingest_directory(
     converter = CorpusConverter(workdir / "converted", options or ConversionOptions())
 
     def convert(entry: dict) -> dict:
+        """Apply verified blank-page exceptions for this source only."""
         return converter.convert(
             source / entry["source_path"],
             source,

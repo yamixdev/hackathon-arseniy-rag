@@ -1,3 +1,5 @@
+"""Accept question files and serialize competition results."""
+
 import json
 from dataclasses import asdict
 from datetime import date, datetime
@@ -24,6 +26,7 @@ def start(
     corpus_id: CorpusId = "default",
     as_of: date | None = None,
 ) -> dict:
+    """Accept a run and return its initial progress."""
     extension = PurePosixPath(file.filename or "").suffix.lower()
     if extension not in {".jsonl", ".xlsx"}:
         raise ApiError(400, "INVALID_EVALUATION_FILE", "Загрузите файл JSONL или XLSX.")
@@ -40,11 +43,13 @@ def start(
 
 @router.get("/{run_id}")
 def status(run_id: str, request: Request) -> dict:
+    """Read the most recent externally visible state."""
     return request.app.state.evaluations.status(run_id)
 
 
 @router.post("/{run_id}/repeat", status_code=202)
 def repeat(run_id: str, request: Request, tasks: BackgroundTasks) -> dict:
+    """Reuse the original questions, corpus and effective date."""
     evaluations = request.app.state.evaluations
     job = evaluations.repeat(run_id)
     tasks.add_task(evaluations.run, job["id"])
@@ -53,6 +58,7 @@ def repeat(run_id: str, request: Request, tasks: BackgroundTasks) -> dict:
 
 @router.get("/{run_id}/results")
 def download(run_id: str, request: Request) -> Response:
+    """Serialize completed rows as UTF-8 JSON Lines."""
     rows = request.app.state.evaluations.results(run_id)
     content = "".join(json.dumps(asdict(row), ensure_ascii=False) + "\n" for row in rows)
     time = datetime.now().strftime("%Y%m%d-%H%M%S")

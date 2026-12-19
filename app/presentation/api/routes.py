@@ -1,3 +1,5 @@
+"""HTTP projections for health, search and chat."""
+
 from dataclasses import asdict
 from datetime import date
 from time import perf_counter
@@ -17,6 +19,7 @@ router = APIRouter(prefix="/api")
 
 @router.get("/health")
 def health(request: Request, corpus_id: CorpusId = "default") -> dict:
+    """Report process, index and provider readiness separately."""
     state = request.app.state
     stats = state.knowledge.stats(corpus_id)
     configured = state.settings.llm_configured
@@ -40,11 +43,13 @@ def health(request: Request, corpus_id: CorpusId = "default") -> dict:
 
 @router.get("/companies")
 def companies(request: Request, corpus_id: CorpusId = "default") -> dict:
+    """List the configured companies and document counts."""
     return {"companies": request.app.state.knowledge.companies(corpus_id)}
 
 
 @router.post("/ask", response_model=AskResponse)
 async def ask(payload: AskRequest, request: Request) -> AskResponse:
+    """Map an HTTP question to the shared answering use case."""
     started = perf_counter()
     answer = await request.app.state.answers.answer(
         AskCommand(
@@ -72,6 +77,7 @@ def search(
     company: CompanyId | None = None,
     top_k: Annotated[int, Query(ge=1, le=8)] = 8,
 ) -> SearchResponse:
+    """Retrieve ranked candidates within the requested scope and date."""
     if not q.strip():
         raise ApiError(400, "BAD_REQUEST", "Введите запрос для поиска.")
     knowledge = request.app.state.knowledge

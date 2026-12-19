@@ -1,3 +1,5 @@
+"""Public chat request and response contracts."""
+
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
@@ -9,6 +11,8 @@ Confidence = Literal["high", "medium", "low"]
 
 
 class HistoryMessage(BaseModel):
+    """One bounded chat turn."""
+
     role: Literal["user", "assistant"]
     content: str = Field(max_length=2000)
 
@@ -21,6 +25,8 @@ CorpusId = Annotated[str, Field(pattern=CORPUS_PATTERN)]
 
 
 class AskRequest(BaseModel):
+    """Question, optional search filters and recent conversation."""
+
     corpus_id: CorpusId = "default"
     as_of: date | None = None
     question: str = Field(min_length=1, max_length=2000)
@@ -30,6 +36,8 @@ class AskRequest(BaseModel):
 
 
 class Source(BaseModel):
+    """A numbered source with display metadata and stable coordinates."""
+
     id: int
     chunk_id: int
     doc_id: str
@@ -46,11 +54,15 @@ class Source(BaseModel):
 
 
 class Option(BaseModel):
+    """One company available for clarification."""
+
     id: str
     label: str
 
 
 class Answer(BaseModel):
+    """Response body before request metadata is attached."""
+
     status: Literal["ok", "no_answer", "clarification", "error"]
     answer_md: str
     confidence: Confidence = "low"
@@ -62,5 +74,7 @@ class Answer(BaseModel):
 
 
 class AskResponse(Answer):
+    """Chat result with request identity and latency."""
+
     request_id: str
     latency_ms: int

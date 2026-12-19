@@ -13,11 +13,13 @@ class Originals:
         self.root = db_path.with_name(db_path.name + ".originals")
 
     def path(self, digest: str) -> Path:
+        """Resolve only canonical content digests under the managed directory."""
         if not re.fullmatch("[0-9a-f]{64}", digest):
             raise ValueError("Invalid content digest")
         return self.root / digest
 
     def put(self, raw: bytes, expected: str | None = None) -> str:
+        """Write a value to durable local storage."""
         digest = hashlib.sha256(raw).hexdigest()
         if expected and digest != expected:
             raise ValueError("Source changed during conversion")

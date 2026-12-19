@@ -1,3 +1,5 @@
+"""Compose application services and manage resources for one server process."""
+
 import asyncio
 from contextlib import asynccontextmanager
 
@@ -33,10 +35,12 @@ from app.presentation.errors import ApiError, error_response, handle_api_error, 
 def create_app(
     settings: Settings | None = None, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> FastAPI:
+    """Construct an isolated service instance with an optional test transport."""
     settings = settings or Settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        """Open resources, recover jobs and join workers before closing the client."""
         database = Database(settings.db_path)
         await asyncio.to_thread(database.initialize)
         async with httpx.AsyncClient(
@@ -89,6 +93,7 @@ def create_app(
 
     @app.exception_handler(ApplicationError)
     async def application_error(request: Request, error: ApplicationError):
+        """Map stable application codes to HTTP status codes."""
         status = {
             "INDEX_NOT_READY": 503,
             "BAD_REQUEST": 400,
@@ -100,6 +105,7 @@ def create_app(
 
     @app.exception_handler(HTTPException)
     async def handle_http_error(request: Request, error: HTTPException):
+        """Preserve HTTP headers and normalize routing errors."""
         if request.url.path.startswith("/api/"):
             codes = {
                 404: ("NOT_FOUND", "Ресурс не найден."),
@@ -114,6 +120,7 @@ def create_app(
 
     @app.exception_handler(Exception)
     async def handle_unexpected_error(request: Request, error: Exception):
+        """Avoid sending exception details to the client."""
         return error_response(500, "INTERNAL", "Внутренняя ошибка сервиса.")
 
     # Keep unmatched API paths out of the frontend mount.
@@ -123,6 +130,7 @@ def create_app(
         include_in_schema=False,
     )
     def unknown_api(path: str):
+        """Keep unknown API requests out of the static file mount."""
         raise ApiError(404, "NOT_FOUND", "Ресурс не найден.")
 
     if (settings.web_dist / "index.html").is_file():
@@ -131,6 +139,7 @@ def create_app(
 
         @app.get("/", include_in_schema=False)
         def root():
+            """Point installations without a web bundle to the API documentation."""
             return RedirectResponse("/docs")
 
     return app

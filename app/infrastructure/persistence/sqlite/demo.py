@@ -1,3 +1,5 @@
+"""Synthetic records for offline demonstrations."""
+
 from app.infrastructure.index_models import IndexedChunk, IndexedDocument
 
 DEMO_DOCUMENTS = [

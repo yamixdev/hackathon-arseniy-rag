@@ -32,6 +32,7 @@ FOLLOW_UP = re.compile(
 
 
 def mentioned_companies(question: str, terms: Tokenizer) -> set[str]:
+    """Recognize complete token sequences, preferring longer company names."""
     text = " " + " ".join(terms(question)) + " "
     mentioned = set()
     for company, name, _ in sorted(COMPANIES, key=lambda row: -len(row[1])):

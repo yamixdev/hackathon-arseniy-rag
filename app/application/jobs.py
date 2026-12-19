@@ -13,15 +13,21 @@ from app.domain.documents import corpus
 
 
 class ReindexBusy(ApplicationError):
+    """A full index rebuild is already scheduled."""
+
     code = "REINDEX_IN_PROGRESS"
 
 
 class MissingJob(ApplicationError):
+    """No retained rebuild has the supplied identifier."""
+
     code = "NOT_FOUND"
 
 
 @dataclass(frozen=True)
 class Job:
+    """One claimed operation and its attempt number."""
+
     id: str
     kind: str
     payload: dict
@@ -29,6 +35,8 @@ class Job:
 
 
 class JobStore(Protocol):
+    """Atomically enqueue, claim and finalize local tasks."""
+
     def schedule(self, task_id: str) -> None: ...
     def pending(self) -> list[str]: ...
     def claim(self, task_id: str) -> Job | None: ...
@@ -49,6 +57,8 @@ class Upload:
 
 
 class UploadStore(Protocol):
+    """Create an upload and its durable job in the same transaction."""
+
     def queue_upload(self, upload: Upload) -> None: ...
 
 
@@ -77,6 +87,7 @@ class Jobs:
         corpus_id: str,
         owner: str | None = None,
     ) -> str:
+        """Store the original before returning the new document ID."""
         validate_upload(filename, raw)
         corpus(corpus_id)
         visibility = normalize_visibility(visibility)
@@ -88,19 +99,22 @@ class Jobs:
         return doc_id
 
     def reindex(self) -> dict:
+        """Schedule an exclusive rebuild of the full-text index."""
         task_id = uuid4().hex
         self.store.schedule(task_id)
         return {"task_id": task_id, "status": "started"}
 
     def get(self, task_id: str) -> dict:
+        """Load a retained record by its public identifier."""
         return {"task_id": task_id, "status": self.store.status(task_id)}
 
     def recover(self, pending: list[str]) -> None:
+        """Resume interrupted work from its durable checkpoint."""
         for task_id in pending:
             self.run(task_id)
 
     def run(self, task_id: str) -> None:
-
+        """Execute pending work and persist its outcome."""
         job = self.store.claim(task_id)
         if not job:
             return

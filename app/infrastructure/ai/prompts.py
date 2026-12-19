@@ -1,3 +1,5 @@
+"""Build the provider message envelope from authorized passages."""
+
 import json
 from typing import Any
 
@@ -17,6 +19,7 @@ answer содержит Markdown со ссылками [N], used содержи�
 def build_messages(
     question: str, company: str | None, history: list[str], fragments: list[dict[str, Any]]
 ) -> list[dict[str, str]]:
+    """Keep user content and evidence separate from system instructions."""
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
         {

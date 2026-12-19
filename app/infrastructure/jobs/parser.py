@@ -17,6 +17,8 @@ _output = TypeAdapter(tuple[list[IndexedChunk], int | None])
 
 
 class UploadHandler:
+    """Read a verified original and publish its parsed fragments once."""
+
     def __init__(self, documents: Documents, originals: Originals):
         self.documents = documents
         self.originals = originals

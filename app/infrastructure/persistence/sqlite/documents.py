@@ -45,12 +45,15 @@ class Documents(Catalog):
             return True
 
     def delete(self, doc_id: str, corpus_id: str = "default") -> bool:
+        """Hide a document and its revisions from search."""
         return self._change(doc_id, corpus_id, "delete")
 
     def restore(self, doc_id: str, corpus_id: str = "default") -> bool:
+        """Make a soft-deleted document visible again."""
         return self._change(doc_id, corpus_id, "restore")
 
     def purge(self, doc_id: str, corpus_id: str = "default") -> bool:
+        """Permanently remove a deleted document and collect unused originals offline."""
         changed = self._change(doc_id, corpus_id, "purge")
         self.collect()
         return changed
@@ -73,6 +76,7 @@ class Documents(Catalog):
                 db.execute("DELETE FROM garbage WHERE digest=?", (digest,))
 
     def queue_upload(self, upload: Upload) -> None:
+        """Record a placeholder and a pending task together."""
         doc_id, filename, corpus_id, digest = (
             upload.id,
             upload.filename,
@@ -103,6 +107,7 @@ class Documents(Catalog):
     def finish_upload(
         self, doc_id: str, chunks: list[IndexedChunk], pages: int | None, corpus_id: str = "default"
     ) -> None:
+        """Publish only when the upload still awaits indexing."""
         with self.db.connect() as db:
             changed = db.execute(
                 """UPDATE documents SET status = 'indexed', pages = ?, created_at = CURRENT_TIMESTAMP
@@ -158,8 +163,11 @@ class Documents(Catalog):
         source_root: str | None = None,
         corpus_id: str = "default",
     ) -> int:
+        """Apply an entire prepared index through a single unit of work."""
+
         @contextmanager
         def unit() -> Generator[Publication[IndexedDocument]]:
+            """Keep all repositories on the same connection until commit."""
             with self.db.transaction() as db:
                 yield SQLitePublication(db, corpus_id, source_root)
 
@@ -168,6 +176,7 @@ class Documents(Catalog):
         )
 
     def rebuild_search(self) -> None:
+        """Regenerate the FTS5 index from stored chunks."""
         with self.db.connect() as db:
             db.execute("INSERT INTO chunks_fts (chunks_fts) VALUES ('rebuild')")
 
@@ -181,6 +190,7 @@ class SQLitePublication:
         self.source_root = source_root
 
     def populated(self) -> bool:
+        """Check whether this corpus already contains documents."""
         return bool(
             self.db.execute(
                 "SELECT 1 FROM documents WHERE corpus_id=? LIMIT 1", (self.corpus_id,)
@@ -188,6 +198,7 @@ class SQLitePublication:
         )
 
     def upsert(self, document: IndexedDocument) -> None:
+        """Update access metadata and append changed content."""
         identity = key(document.id, self.corpus_id)
         self._upsert(self.db, identity, self.corpus_id, document)
         publish(self.db, identity, document)
@@ -201,6 +212,7 @@ class SQLitePublication:
             self.db.execute("DELETE FROM corpus_documents WHERE doc_id=?", (identity,))
 
     def retire_missing(self, active: set[str]) -> None:
+        """Hide sources absent from the successfully prepared folder."""
         rows = self.db.execute(
             """SELECT doc_id,logical_id FROM corpus_documents JOIN documents ON documents.id=doc_id
                 WHERE corpus_id=? AND source_root=? AND deleted=0""",

@@ -1,3 +1,5 @@
+"""FTS5 matching, visibility filtering and index diagnostics."""
+
 import json
 import re
 from datetime import date
@@ -74,10 +76,12 @@ FOLLOW_UP = re.compile(
 
 
 def words(text: str) -> list[str]:
+    """Normalize case and extract searchable alphanumeric tokens."""
     return WORDS.findall(text.casefold().replace("ё", "е"))
 
 
 def terms(text: str) -> list[str]:
+    """Remove stop words and stem Russian terms."""
     significant = (word for word in words(text) if word not in STOP_WORDS)
     stemmer = snowballstemmer.stemmer("russian")
     return [stemmer.stemWord(word) if "а" <= word[0] <= "я" else word for word in significant]
@@ -95,10 +99,13 @@ DEFAULT_SCOPE = SearchScope()
 
 
 class Knowledge:
+    """Read scoped FTS5 candidates and corpus diagnostics."""
+
     def __init__(self, database: Database) -> None:
         self.db = database
 
     def stats(self, corpus_id: str = "default") -> dict:
+        """Count indexed documents and their latest stored chunks."""
         with self.db.connect() as db:
             row = db.execute(
                 """SELECT count(DISTINCT d.id) AS documents,count(c.id) AS chunks,
@@ -113,6 +120,7 @@ class Knowledge:
         return stats
 
     def companies(self, corpus_id: str = "default") -> list[dict]:
+        """List the configured companies and document counts."""
         with self.db.connect() as db:
             counts = dict(
                 db.execute(
@@ -136,6 +144,7 @@ class Knowledge:
         scope: SearchScope = DEFAULT_SCOPE,
         as_of: date | None = None,
     ) -> list[Fragment]:
+        """Retrieve ranked candidates within the requested scope and date."""
         scope = scope.narrow(company)
         permissions = set(scope.allowed)
         if scope.include_shared:

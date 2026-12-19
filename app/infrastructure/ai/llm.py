@@ -1,3 +1,5 @@
+"""OpenAI-compatible asynchronous transport and response decoding."""
+
 from asyncio import sleep
 from threading import Lock
 from time import monotonic
@@ -5,6 +7,18 @@ from typing import Literal, Protocol
 
 import httpx
 from pydantic import BaseModel, Field, SecretStr, ValidationError
+
+from app.application.errors import (
+    LLMConfigError,
+    LLMError,
+    LLMInvalidResponse,
+    LLMRateLimit,
+    LLMTimeout,
+    LLMUnavailable,
+)
+from app.application.models import Generation
+from app.domain.evidence import EvidenceSet
+from app.infrastructure.ai.prompts import build_messages
 
 
 class Settings(Protocol):
@@ -20,20 +34,9 @@ class Settings(Protocol):
     def llm_configured(self) -> bool: ...
 
 
-from app.application.errors import (
-    LLMConfigError,
-    LLMError,
-    LLMInvalidResponse,
-    LLMRateLimit,
-    LLMTimeout,
-    LLMUnavailable,
-)
-from app.application.models import Generation
-from app.domain.evidence import EvidenceSet
-from app.infrastructure.ai.prompts import build_messages
-
-
 class ProviderResponse(BaseModel):
+    """Strict provider payload before citation validation."""
+
     answer: str = Field(max_length=8000)
     used: list[int] = Field(max_length=8)
     confidence: Literal["high", "medium", "low"]
@@ -41,6 +44,8 @@ class ProviderResponse(BaseModel):
 
 
 class LLMClient:
+    """Negotiate structured output and bound transient retries."""
+
     def __init__(self, settings: Settings, client: httpx.AsyncClient) -> None:
         self.settings = settings
         self.client = client

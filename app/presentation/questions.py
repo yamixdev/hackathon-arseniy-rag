@@ -1,3 +1,5 @@
+"""Read only identifiers and question text from untrusted input files."""
+
 import json
 import logging
 from io import BytesIO
@@ -18,12 +20,15 @@ MAX_XLSX_CONTENT = 16 * 1024 * 1024
 
 class QuestionRow(BaseModel):
     # The grading fields from the user file are deliberately never stored.
+    """Validate the two fields accepted by the evaluation service."""
+
     id: StrictInt | StrictStr
     question: str = Field(strict=True, min_length=1, max_length=2000)
 
     @field_validator("question")
     @classmethod
     def require_text(cls, value: str) -> str:
+        """Reject whitespace-only questions without normalizing the original."""
         if not value.strip():
             raise ValueError("Empty question")
         return value
@@ -31,6 +36,7 @@ class QuestionRow(BaseModel):
     @field_validator("id")
     @classmethod
     def require_id(cls, value: int | str) -> int | str:
+        """Reject blank identifiers."""
         if isinstance(value, str) and (not value.strip() or len(value) > 100):
             raise ValueError("Invalid id")
         return value
@@ -59,6 +65,7 @@ def _xlsx_rows(raw: bytes):
 
 
 def load_questions(raw: bytes, extension: str) -> tuple[EvaluationQuestion, ...]:
+    """Read a bounded batch and reject duplicate identifiers."""
     questions = []
     ids = set()
     row_number = 1

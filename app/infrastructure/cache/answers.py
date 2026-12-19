@@ -18,6 +18,7 @@ class SQLiteAnswerCache:
         self.db = db
 
     def get(self, key: str) -> Answer | None:
+        """Load a retained record by its public identifier."""
         try:
             raw = self.get_cached(key)
             return _codec.validate_json(raw) if raw else None
@@ -25,12 +26,14 @@ class SQLiteAnswerCache:
             raise CacheError from error
 
     def put(self, key: str, value: Answer) -> None:
+        """Write a value to durable local storage."""
         try:
             self.cache(key, _codec.dump_json(value).decode())
         except sqlite3.Error as error:
             raise CacheError from error
 
     def get_cached(self, cache_key: str) -> str | None:
+        """Fetch an unexpired serialized answer."""
         with self.db.connect() as db:
             row = db.execute(
                 "SELECT payload FROM answers WHERE cache_key = ? AND ts >= datetime('now', '-1 day')",
@@ -39,6 +42,7 @@ class SQLiteAnswerCache:
         return row["payload"] if row else None
 
     def cache(self, cache_key: str, payload: str) -> None:
+        """Expire stale entries and atomically replace an answer."""
         with self.db.connect() as db:
             db.execute("DELETE FROM answers WHERE ts < datetime('now', '-1 day')")
             db.execute(

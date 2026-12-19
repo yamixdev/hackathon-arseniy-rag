@@ -21,8 +21,8 @@ docker compose up --build
 Модель и индекс сохраняются в Docker-томах.
 
 Добавили или убрали файлы? Выполните `docker compose restart rag`.
-Неизменившиеся документы повторно разбираться не будут. При ошибке посмотрите
-`docker compose logs rag`: в выводе указано, на каком файле остановился импорт.
+Неизменившиеся документы повторно разбираться не будут. При ошибке смотрите `docker compose logs rag` и отчёт `/app/data/ingestion/converted/report.json`.
+Подробности запуска и восстановления описаны в [руководстве](docs/ARCHITECTURE.md).
 
 ## Как прогнать вопросы
 
@@ -38,7 +38,7 @@ docker compose up --build
 
 Если используете API организаторов, возьмите [`.env.example`](.env.example)
 вместо шаблона Ollama. Для документов выставьте `RAG_DOCUMENTS_DIR=./docs_source`,
-`RAG_DEMO=0` и `RAG_DB_FILE=kb.db`. Затем заполните адрес, модель и ключ.
+`RAG_DEMO=0` и `RAG_DB_FILE=knowledge-v2.db`. Затем заполните адрес, модель и ключ.
 Для публичного DeepSeek настройки выглядят так:
 
 ```dotenv
@@ -57,7 +57,7 @@ LLM_API_KEY=
 
 Скопируйте `.env.example` в `.env` с исходными значениями и запустите
 `docker compose up --build`. Сервис загрузит четыре вымышленных документа
-в отдельную базу `contest-demo.db`. Для этого режима есть
+в отдельную базу `contest-demo-v2.db`. Для этого режима есть
 [демо-вопросы](examples/demo-questions.jsonl).
 
 [Swagger](http://127.0.0.1:8000/docs) доступен после запуска.

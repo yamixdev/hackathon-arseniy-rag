@@ -1,3 +1,5 @@
+"""Validate the prepared JSON index at its import boundary."""
+
 from datetime import date
 from typing import Literal
 
@@ -9,6 +11,8 @@ from app.domain.documents import DocumentType
 
 
 class IndexedChunk(BaseModel):
+    """Text and coordinates supplied by an ingestion adapter."""
+
     locator: str | None = None
     text: str = Field(min_length=1, max_length=25_000)
     section: str | None = Field(default=None, max_length=500)
@@ -16,6 +20,8 @@ class IndexedChunk(BaseModel):
 
 
 class IndexedDocument(BaseModel):
+    """One prepared document with explicit visibility."""
+
     id: str = Field(min_length=1, max_length=200)
     title: str = Field(min_length=1, max_length=500)
     source_path: str

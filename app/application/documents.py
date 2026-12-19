@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
+from pathlib import PurePosixPath
 from typing import Protocol
 
 from app.application.errors import ApplicationError
@@ -57,7 +58,6 @@ MAX_FILE_SIZE = 10 * 1024 * 1024
 
 def validate_upload(filename: str, raw: bytes) -> None:
     """Reject unsupported and empty files before queueing work."""
-    from pathlib import PurePosixPath
 
     extension = PurePosixPath(filename).suffix.lower()
     if extension not in {".md", ".txt", ".pdf"} or len(filename) > 250:

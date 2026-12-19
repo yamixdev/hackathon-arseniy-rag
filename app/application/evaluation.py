@@ -19,21 +19,29 @@ RECENT_RUNS = 8
 
 
 class RunNotFound(ApplicationError):
+    """The requested run is outside the retained history."""
+
     code = "NOT_FOUND"
 
 
 class RunBusy(ApplicationError):
+    """Another run is active or this run is unfinished."""
+
     code = "EVALUATION_IN_PROGRESS"
 
 
 @dataclass(frozen=True)
 class EvaluationQuestion:
+    """Input without grading fields."""
+
     id: int | str
     question: str
 
 
 @dataclass(frozen=True)
 class EvaluationRow:
+    """One result in the original order, including per-question errors."""
+
     id: int | str
     question: str
     answer: str
@@ -44,6 +52,8 @@ class EvaluationRow:
 
 @dataclass
 class EvaluationRun:
+    """Checkpoint containing the original inputs and completed prefix."""
+
     id: str
     questions: tuple[EvaluationQuestion, ...]
     corpus_id: str = "default"
@@ -53,6 +63,7 @@ class EvaluationRun:
     errors: int = 0
 
     def summary(self) -> dict:
+        """Return progress counters without exposing input text."""
         return {
             "id": self.id,
             "status": self.state,
@@ -63,11 +74,15 @@ class EvaluationRun:
 
 
 class RunStore(Protocol):
+    """Persist and reload a bounded evaluation history."""
+
     def load(self) -> list[EvaluationRun]: ...
     def save(self, run: EvaluationRun) -> None: ...
 
 
 class Evaluations:
+    """Serialize evaluation runs while isolating individual failures."""
+
     def __init__(self, answer_service: AnswerQuestion, store: RunStore) -> None:
         self.answers = answer_service
         self._lock = Lock()
@@ -76,6 +91,7 @@ class Evaluations:
         self._active = next((r.id for r in self._runs.values() if r.state == "running"), None)
 
     async def recover(self) -> None:
+        """Resume interrupted work from its durable checkpoint."""
         if self._active:
             await self.run(self._active)
 
@@ -91,6 +107,7 @@ class Evaluations:
         corpus_id: str = "default",
         as_of: date | None = None,
     ) -> dict:
+        """Accept a run and return its initial progress."""
         with self._lock:
             if self._active is not None:
                 raise RunBusy("Другой прогон уже выполняется.")
@@ -103,15 +120,18 @@ class Evaluations:
             return run.summary()
 
     def repeat(self, run_id: str) -> dict:
+        """Reuse the original questions, corpus and effective date."""
         with self._lock:
             previous = self._find(run_id)
         return self.start(previous.questions, previous.corpus_id, previous.as_of)
 
     def status(self, run_id: str) -> dict:
+        """Read the most recent externally visible state."""
         with self._lock:
             return self._find(run_id).summary()
 
     def results(self, run_id: str) -> tuple[EvaluationRow, ...]:
+        """Return ordered rows only after the entire run completes."""
         with self._lock:
             run = self._find(run_id)
             if run.state != "completed":
@@ -120,6 +140,7 @@ class Evaluations:
         return rows
 
     async def run(self, run_id: str) -> None:
+        """Execute pending work and persist its outcome."""
         with self._lock:
             run = self._find(run_id)
         try:

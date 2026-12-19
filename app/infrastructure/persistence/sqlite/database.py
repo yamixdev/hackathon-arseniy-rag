@@ -1,3 +1,5 @@
+"""SQLite connection lifetime and schema compatibility."""
+
 import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -7,11 +9,14 @@ SCHEMA = Path(__file__).with_name("schema.sql")
 
 
 class Database:
+    """Manage short-lived SQLite connections for one database."""
+
     def __init__(self, path: Path) -> None:
         self.path = path
 
     @contextmanager
     def connect(self) -> Generator[sqlite3.Connection]:
+        """Enable foreign keys and close the connection on every exit path."""
         connection = sqlite3.connect(self.path, timeout=5)
         connection.row_factory = sqlite3.Row
         try:
@@ -29,6 +34,7 @@ class Database:
             yield db
 
     def initialize(self) -> None:
+        """Create the schema only in a compatible or empty database."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as connection:
             version = connection.execute("PRAGMA user_version").fetchone()[0]

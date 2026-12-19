@@ -1,3 +1,5 @@
+"""Environment-backed process settings and build version."""
+
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Literal
@@ -16,6 +18,8 @@ except PackageNotFoundError:
 
 
 class Settings(BaseSettings):
+    """Resolve environment overrides once at bootstrap."""
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     db_path: Path = Path("data/knowledge-v2.db")
@@ -31,6 +35,7 @@ class Settings(BaseSettings):
 
     @property
     def llm_configured(self) -> bool:
+        """Check the complete provider configuration without network access."""
         return self.llm_mode == "real" and all(
             (
                 self.llm_base_url.strip(),
