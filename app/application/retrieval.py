@@ -39,7 +39,7 @@ def eligible_passages(
         if key in seen:
             continue
         window = focus(hit.text, question)
-        if not matches_version(question, excerpt(window, 300)):
+        if not matches_version(question, version_context(hit, window)):
             continue
         seen.add(key)
         result.append(replace(hit, text=window))
@@ -54,7 +54,7 @@ def _prioritize_versions(passages: list[Fragment], requested: set[str]) -> list[
     primary = []
     extras = []
     for hit in passages:
-        versions = pending.intersection(VERSION.findall(excerpt(hit.text, 300)))
+        versions = pending.intersection(VERSION.findall(version_context(hit, hit.text)))
         if versions:
             pending.difference_update(versions)
             primary.append(hit)
@@ -77,5 +77,10 @@ def build_evidence(question: str, passages: list[Fragment], limit: int) -> Evide
         if len(result) >= limit:
             break
     for passage in result:
-        requested.difference_update(VERSION.findall(excerpt(passage.text, 300)))
+        requested.difference_update(VERSION.findall(version_context(passage, passage.text)))
     return EvidenceSet(()) if requested else EvidenceSet(tuple(result))
+
+
+def version_context(fragment: Fragment, text: str) -> str:
+    """Match the same metadata and bounded text displayed with a source."""
+    return f"{fragment.doc_title} {fragment.section or ''} {excerpt(text, 300)}"

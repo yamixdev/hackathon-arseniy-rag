@@ -90,3 +90,11 @@ def test_comparison_reserves_room_for_each_requested_version(tmp_path: Path) -> 
     reply = asyncio.run(scenario(tmp_path, guide).answer(question))
     assert reply.status == "ok"
     assert "3.0" in reply.answer_md and "4.0" in reply.answer_md
+
+
+def test_exact_version_can_be_supplied_by_source_metadata(tmp_path: Path):
+    """The final provider context includes its document title and section."""
+    runner = scenario(tmp_path, document("Manual 2.0", "Sensor calibration standard"))
+    answer = asyncio.run(runner.answer(AskCommand("Sensor calibration standard 2.0")))
+    assert answer.status == "ok"
+    assert answer.sources[0].doc_title == "Manual 2.0"
