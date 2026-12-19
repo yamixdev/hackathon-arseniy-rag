@@ -59,7 +59,17 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("Server command is empty")
     if command[0] == "uvicorn" and "--no-access-log" not in command:
         command = [*command, "--no-access-log"]
-    os.execvp(command[0], command)
+    execute_command(command)
+
+
+def execute_command(command: list[str]) -> None:
+    """Keep the Windows server in its managed interpreter; replace the process on POSIX."""
+    if os.name == "nt" and command[0] == "uvicorn":
+        import uvicorn
+
+        uvicorn.main(command[1:])
+    else:
+        os.execvp(command[0], command)
 
 
 if __name__ == "__main__":

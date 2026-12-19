@@ -26,7 +26,7 @@ def startup_settings(tmp_path, monkeypatch):
 def test_default_startup_executes_server_command(startup_settings, monkeypatch):
     """Run the API without requiring parsing packages or creating a database."""
     calls = []
-    monkeypatch.setattr(start.os, "execvp", lambda executable, command: calls.append(command))
+    monkeypatch.setattr(start, "execute_command", lambda command: calls.append(command))
     start.main([])
     assert calls == [[*start.DEFAULT_COMMAND, "--no-access-log"]]
     assert not startup_settings.db_path.exists()
@@ -50,7 +50,7 @@ def test_source_preparation_precedes_server_and_overrides_demo(startup_settings,
         "app.bootstrap.ingestion.ingest_directory",
         lambda source, workdir, db, **kwargs: calls.append(("prepare", str(source), kwargs)),
     )
-    monkeypatch.setattr(start.os, "execvp", lambda exe, cmd: calls.append(("exec", cmd)))
+    monkeypatch.setattr(start, "execute_command", lambda cmd: calls.append(("exec", cmd)))
     start.main(
         ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8123", "--no-access-log"]
     )
@@ -67,7 +67,7 @@ def test_source_preparation_precedes_server_and_overrides_demo(startup_settings,
 def test_bad_input_never_starts_api(startup_settings, monkeypatch, tmp_path):
     """An invalid input mount must fail startup rather than silently serve an old index."""
     calls = []
-    monkeypatch.setattr(start.os, "execvp", lambda *args: calls.append(args))
+    monkeypatch.setattr(start, "execute_command", lambda *args: calls.append(args))
     with pytest.raises(SystemExit) as exc:
         start.main(["--documents-dir", str(tmp_path / "missing")])
     assert exc.value.code == 2
