@@ -2,17 +2,20 @@
 
 import json
 import time
+from datetime import date
 from pathlib import Path
 
 from app.application.ingestion import prepare_batch
 from app.domain.access import parse_visibility
-from app.domain.documents import corpus
+from app.domain.documents import Period, corpus
+from app.infrastructure.index_models import IndexedDocument
 from app.infrastructure.parsing.converter import ConversionOptions, CorpusConverter
 from app.infrastructure.parsing.index_export import export_documents
 from app.infrastructure.parsing.inventory import build_manifest, write_json
 from app.infrastructure.persistence.sqlite.database import Database
 from app.infrastructure.persistence.sqlite.documents import Documents
 from app.infrastructure.storage.originals import Originals
+from app.infrastructure.storage.snapshots import Snapshots
 
 
 def ingest_directory(
@@ -36,6 +39,13 @@ def ingest_directory(
         raise ValueError(f"Documents directory does not exist: {source}")
     if workdir.is_relative_to(source) or source.is_relative_to(workdir):
         raise ValueError("Documents and ingestion state directories must be separate")
+    snapshots = Snapshots(workdir)
+    if db_path.is_file():
+        database = Database(db_path)
+        database.initialize()
+        active_snapshot = Documents(database).active_snapshot(corpus_id)
+        if active_snapshot is not None:
+            snapshots.project(Path(active_snapshot))
     companies = parse_visibility(visibility)
     state_manifest = workdir / "corpus-manifest.json"
     reviewed = workdir / "published-manifest.json"
@@ -59,7 +69,12 @@ def ingest_directory(
         )
     if manifest["errors"] or not manifest["documents"]:
         raise ValueError(f"Empty or unreadable corpus; inspect {state_manifest}")
-    converter = CorpusConverter(workdir / "converted", options or ConversionOptions())
+    for entry in manifest["documents"]:
+        metadata = IndexedDocument.model_validate({**entry, "chunks": [{"text": "metadata only"}]})
+        Period(metadata.valid_from or date.min, metadata.valid_to)
+    snapshot = snapshots.prepare()
+    converted = snapshot / "converted"
+    converter = CorpusConverter(converted, options or ConversionOptions())
 
     def convert(entry: dict) -> dict:
         """Apply verified blank-page exceptions for this source only."""
@@ -75,17 +90,24 @@ def ingest_directory(
         convert,
         lambda data: write_json(workdir / "converted" / "report.json", data),
     )
-    documents = export_documents(manifest, workdir / "converted", source)
-    write_json(workdir / "index.json", [document.model_dump(mode="json") for document in documents])
+    documents = export_documents(manifest, converted, source)
+    write_json(
+        snapshot / "index.json", [document.model_dump(mode="json") for document in documents]
+    )
+    write_json(snapshot / "manifest.json", manifest)
     originals = Originals(db_path)
     for doc in documents:
         originals.put((source / doc.source_path).read_bytes(), doc.content_hash)
     database = Database(db_path)
     database.initialize()
     count = Documents(database).import_documents(
-        documents, if_empty=False, source_root=str(source), corpus_id=corpus_id
+        documents,
+        if_empty=False,
+        source_root=str(source),
+        corpus_id=corpus_id,
+        snapshot_path=str(snapshot),
     )
-    write_json(reviewed, manifest)
+    snapshots.project(snapshot)
     summary = {
         "documents": count,
         "chunks": sum(len(document.chunks) for document in documents),

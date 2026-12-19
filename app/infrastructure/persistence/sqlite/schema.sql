@@ -102,3 +102,10 @@ CREATE TABLE IF NOT EXISTS evaluations (
 CREATE TABLE IF NOT EXISTS garbage (digest TEXT PRIMARY KEY);
 
 PRAGMA user_version=2;
+
+
+CREATE TABLE IF NOT EXISTS corpus_publications (
+    corpus_id TEXT PRIMARY KEY,
+    snapshot_path TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

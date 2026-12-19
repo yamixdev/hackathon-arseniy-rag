@@ -161,6 +161,7 @@ class Documents(Catalog):
         *,
         if_empty: bool,
         source_root: str | None = None,
+        snapshot_path: str | None = None,
         corpus_id: str = "default",
     ) -> int:
         """Apply an entire prepared index through a single unit of work."""
@@ -170,10 +171,25 @@ class Documents(Catalog):
             """Keep all repositories on the same connection until commit."""
             with self.db.transaction() as db:
                 yield SQLitePublication(db, corpus_id, source_root)
+                if snapshot_path is not None:
+                    db.execute(
+                        "INSERT INTO corpus_publications(corpus_id,snapshot_path) VALUES(?,?) "
+                        "ON CONFLICT(corpus_id) DO UPDATE SET snapshot_path=excluded.snapshot_path,"
+                        "created_at=CURRENT_TIMESTAMP",
+                        (corpus_id, snapshot_path),
+                    )
 
         return publish_batch(
             documents, unit, corpus_id=corpus_id, if_empty=if_empty, mirror=source_root is not None
         )
+
+    def active_snapshot(self, corpus_id: str = "default") -> str | None:
+        """Read the immutable file set committed with this corpus."""
+        with self.db.connect() as db:
+            row = db.execute(
+                "SELECT snapshot_path FROM corpus_publications WHERE corpus_id=?", (corpus_id,)
+            ).fetchone()
+        return row[0] if row else None
 
     def rebuild_search(self) -> None:
         """Regenerate the FTS5 index from stored chunks."""
