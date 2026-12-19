@@ -9,7 +9,6 @@ from fastapi import APIRouter, Query, Request
 
 from app.application.models import AskCommand, History
 from app.application.validation import source
-from app.domain.access import SearchScope
 from app.presentation.dependencies import ServicesDependency
 from app.presentation.schemas.ask import AskRequest, AskResponse, CompanyId, CorpusId, Source
 from app.presentation.schemas.search import SearchResponse
@@ -41,7 +40,7 @@ async def ask(service: ServicesDependency, payload: AskRequest, request: Request
             payload.company,
             payload.top_k,
             [History(i.role, i.content) for i in payload.history],
-            SearchScope(payload.corpus_id),
+            service.access.scope(payload.corpus_id),
             payload.as_of,
         )
     )
@@ -63,7 +62,7 @@ def search(
     top_k: Annotated[int, Query(ge=1, le=8)] = 8,
 ) -> SearchResponse:
     """Retrieve ranked candidates within the requested scope and date."""
-    fragments = service.search.search(q, company, top_k, SearchScope(corpus_id), as_of)
+    fragments = service.search.search(q, company, top_k, service.access.scope(corpus_id), as_of)
     return SearchResponse(
         items=[Source(**asdict(source(number, row))) for number, row in enumerate(fragments, 1)]
     )

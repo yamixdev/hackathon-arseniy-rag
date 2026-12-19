@@ -8,6 +8,7 @@ from app.application.catalog import Catalog
 from app.application.evaluation import Evaluations
 from app.application.jobs import Jobs
 from app.application.search import Search
+from app.domain.access import AccessGrant
 
 
 @dataclass(frozen=True)
@@ -21,3 +22,4 @@ class Services:
     jobs: Jobs
     health: Callable[[str], dict]
     companies: Callable[[str], list[dict]]
+    access: AccessGrant

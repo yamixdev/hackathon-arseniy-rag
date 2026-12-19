@@ -48,3 +48,17 @@ def test_failed_batch_may_only_remove_grants():
     assert restrict(["mielta"], ["shared"]) == ["mielta"]
     assert restrict(["mielta"], ["smartagro"]) == []
     assert restrict(["shared"], ["smartagro"]) == ["smartagro"]
+
+
+def test_subject_grants_are_distinct_from_search_filters():
+    """A trusted subject can narrow permissions but cannot add another corpus."""
+    from app.domain.access import AccessGrant
+    from app.domain.errors import DomainError
+
+    grant = AccessGrant(
+        "employee-1", frozenset({"mielta", "smartagro"}), frozenset({"north"}), include_shared=False
+    )
+    assert grant.scope("north", "mielta").allowed == frozenset({"mielta"})
+    assert not grant.scope("north", "agrodinamika").allowed
+    with pytest.raises(DomainError):
+        grant.scope("south")

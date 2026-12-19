@@ -60,3 +60,23 @@ def restrict(previous: list[str], reviewed: list[str]) -> list[str]:
     if "shared" in requested:
         return previous
     return sorted(set(previous).intersection(requested))
+
+
+@dataclass(frozen=True)
+class AccessGrant:
+    """Trusted subject permissions independent of client-selected search filters."""
+
+    subject_id: str
+    companies: frozenset[str]
+    corpora: frozenset[str] | None = None
+    include_shared: bool = True
+
+    def __post_init__(self) -> None:
+        if not self.subject_id.strip() or not self.companies <= COMPANY_IDS:
+            raise DomainError("Invalid subject permissions")
+
+    def scope(self, corpus_id: str, company: str | None = None) -> SearchScope:
+        """Reject inaccessible corpora and apply only narrowing company filters."""
+        if self.corpora is not None and corpus_id not in self.corpora:
+            raise DomainError("Corpus is outside subject permissions")
+        return SearchScope(corpus_id, self.companies, self.include_shared).narrow(company)

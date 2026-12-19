@@ -18,6 +18,7 @@ from app.application.jobs import Jobs
 from app.application.search import Search
 from app.application.services import Services
 from app.bootstrap.config import VERSION, Settings
+from app.domain.access import COMPANY_IDS, AccessGrant
 from app.infrastructure.ai.llm import LLMClient
 from app.infrastructure.ai.prompts import SYSTEM_PROMPT
 from app.infrastructure.cache.answers import SQLiteAnswerCache
@@ -113,6 +114,7 @@ def create_app(
                 app.state.jobs,
                 health,
                 app.state.knowledge.companies,
+                AccessGrant("trusted-local", COMPANY_IDS),
             )
             pending = await asyncio.to_thread(app.state.jobs.store.pending)
             stopped = asyncio.Event()
