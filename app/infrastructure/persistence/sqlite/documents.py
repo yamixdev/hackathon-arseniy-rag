@@ -212,11 +212,11 @@ class SQLitePublication:
             self.db.execute("DELETE FROM corpus_documents WHERE doc_id=?", (identity,))
 
     def retire_missing(self, active: set[str]) -> None:
-        """Hide sources absent from the successfully prepared folder."""
+        """Mirror one folder per corpus. Its absolute path is diagnostic only."""
         rows = self.db.execute(
             """SELECT doc_id,logical_id FROM corpus_documents JOIN documents ON documents.id=doc_id
-                WHERE corpus_id=? AND source_root=? AND deleted=0""",
-            (self.corpus_id, self.source_root),
+                WHERE corpus_id=? AND deleted=0""",
+            (self.corpus_id,),
         ).fetchall()
         for row in rows:
             if row["logical_id"] not in active:
