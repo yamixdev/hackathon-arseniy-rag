@@ -17,8 +17,7 @@ def test_timed_out_child_releases_its_listener():
     command = [
         sys.executable,
         "-c",
-        f"import socket,time;s=socket.socket();s.bind(('127.0.0.1',{port}));"
-        "s.listen();time.sleep(30)",
+        f"import socket,time;s=socket.socket();s.bind(('127.0.0.1',{port}));s.listen();time.sleep(30)",
     ]
     with pytest.raises(subprocess.TimeoutExpired):
         run_bounded(command, b"", timeout=1)
