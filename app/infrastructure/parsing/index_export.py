@@ -61,15 +61,24 @@ def chunks_from_blocks(
     split_text("", size, overlap)
     chunks = []
     pending = []
-    refs: list[str] = []
+    refs: list[tuple[int, int, str]] = []
     location = (None, None)
 
     def flush() -> None:
         """Emit accumulated text without crossing source boundaries."""
-        for text in split_text("\n\n".join(pending), size, overlap):
+        joined = "\n\n".join(pending)
+        cursor = 0
+        for text in split_text(joined, size, overlap):
+            start = joined.index(text, cursor)
+            end = start + len(text)
+            cursor = max(start + 1, end - overlap)
+            locations = [ref for left, right, ref in refs if left < end and start < right]
             chunks.append(
                 IndexedChunk(
-                    text=text, page=location[0], section=location[1], locator=",".join(refs) or None
+                    text=text,
+                    page=location[0],
+                    section=location[1],
+                    locator=",".join(locations) or None,
                 )
             )
         pending.clear()
@@ -87,7 +96,8 @@ def chunks_from_blocks(
             )
         else:
             if block.get("ref"):
-                refs.append(block["ref"])
+                start = sum(len(text) for text in pending) + 2 * len(pending)
+                refs.append((start, start + len(block["text"]), block["ref"]))
             pending.append(block["text"])
     flush()
     return chunks

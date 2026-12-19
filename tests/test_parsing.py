@@ -213,3 +213,20 @@ def test_identical_bytes_reuse_extraction_across_paths(tmp_path):
     assert first["id"] != second["id"]
     assert second["cached"]
     assert second["source_path"] == "second.docx"
+
+
+def test_chunk_coordinates_exclude_unrelated_source_blocks():
+    """Each split window points only to source units that overlap its text."""
+    blocks = [
+        {"text": "first " * 70, "page": 1, "section": "same", "kind": "text", "ref": "paragraph:1"},
+        {
+            "text": "second " * 70,
+            "page": 1,
+            "section": "same",
+            "kind": "text",
+            "ref": "paragraph:2",
+        },
+    ]
+    chunks = chunks_from_blocks(blocks, size=120, overlap=10)
+    assert chunks[0].locator == "paragraph:1"
+    assert chunks[-1].locator == "paragraph:2"
