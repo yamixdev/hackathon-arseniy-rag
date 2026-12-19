@@ -1,4 +1,5 @@
 import json
+from time import monotonic, sleep
 
 import httpx
 from fastapi.testclient import TestClient
@@ -103,7 +104,7 @@ def test_batch_preserves_questions_and_continues_after_timeout(tmp_path, monkeyp
         upload = client.post("/api/evaluations", files={"file": ("sample.jsonl", text)})
         assert upload.status_code == 202
         first = upload.json()["id"]
-        assert client.get(f"/api/evaluations/{first}").json()["processed"] == 3
+        assert completed(client, first)["processed"] == 3
         export = client.get(f"/api/evaluations/{first}/results")
         assert export.status_code == 200
         assert "attachment" in export.headers["content-disposition"]
@@ -116,6 +117,7 @@ def test_batch_preserves_questions_and_continues_after_timeout(tmp_path, monkeyp
 
         repeat = client.post(f"/api/evaluations/{first}/repeat")
         assert repeat.status_code == 202
+        completed(client, repeat.json()["id"])
         assert repeat.json()["id"] != first
         assert asked == [row["question"] for row in rows] * 2
 
@@ -145,6 +147,7 @@ def test_xlsx_with_official_columns_and_invalid_files(tmp_path):
             "/api/evaluations", files={"file": ("questions.xlsx", file.getvalue())}
         )
         assert response.status_code == 202
+        completed(client, response.json()["id"])
         output = client.get(f"/api/evaluations/{response.json()['id']}/results").json()
         assert output["id"] == 5
         assert output["question"] == "Что делает pwd?"
@@ -176,8 +179,9 @@ def test_batch_keeps_fallback_and_records_provider_timeout(tmp_path):
     with TestClient(create_app(settings, transport=httpx.MockTransport(provider))) as client:
         data = json.dumps({"id": 13, "question": exact, "expected_answer": "SECRET"})
         response = client.post("/api/evaluations", files={"file": ("questions.jsonl", data)})
-        status = client.get(f"/api/evaluations/{response.json()['id']}").json()
+        status = completed(client, response.json()["id"])
         assert status["errors"] == 1
+        completed(client, response.json()["id"])
         output = client.get(f"/api/evaluations/{response.json()['id']}/results").json()
         assert output["question"] == exact
         assert output["error"] == "LLM_TIMEOUT"
@@ -186,3 +190,14 @@ def test_batch_keeps_fallback_and_records_provider_timeout(tmp_path):
         assert len(calls) == 1
         assert calls[0]["question"] == exact
         assert "SECRET" not in json.dumps(calls, ensure_ascii=False)
+
+
+def completed(client: TestClient, run_id: str) -> dict:
+    """Wait for a bounded public terminal state without relying on TestClient scheduling."""
+    deadline = monotonic() + 10
+    while monotonic() < deadline:
+        status = client.get(f"/api/evaluations/{run_id}").json()
+        if status["status"] in {"completed", "failed"}:
+            return status
+        sleep(0.02)
+    raise AssertionError("Evaluation did not complete")
