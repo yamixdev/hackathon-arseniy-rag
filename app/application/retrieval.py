@@ -3,7 +3,8 @@
 import re
 from dataclasses import replace
 
-from app.domain.evidence import EvidenceSet, Fragment, focus, matches_version
+from app.application.validation import excerpt
+from app.domain.evidence import VERSION, EvidenceSet, Fragment, focus, matches_version
 
 
 class PreserveOrder:
@@ -14,19 +15,17 @@ class PreserveOrder:
         return hits
 
 
-def build_evidence(
+def eligible_passages(
     question: str,
     hits: list[Fragment],
     mentioned: set[str],
     years: set[str],
     threshold: float,
-    limit: int,
     *,
     historical: bool = False,
-) -> EvidenceSet:
-    """Choose one ordered, deduplicated and bounded sequence of passages."""
+) -> list[Fragment]:
+    """Filter all candidates before deciding whether clarification is needed."""
     result: list[Fragment] = []
-    sections: dict[tuple[str, str | None], int] = {}
     seen: set[tuple[str, str]] = set()
     for hit in hits:
         if len(mentioned) > 1 and not set(hit.visibility).intersection(mentioned | {"shared"}):
@@ -39,12 +38,44 @@ def build_evidence(
         key = hit.doc_id, hit.text
         if key in seen:
             continue
+        window = focus(hit.text, question)
+        if not matches_version(question, excerpt(window, 300)):
+            continue
+        seen.add(key)
+        result.append(replace(hit, text=window))
+    return result
+
+
+def _prioritize_versions(passages: list[Fragment], requested: set[str]) -> list[Fragment]:
+    """Reserve space for each version before accepting redundant passages."""
+    if len(requested) < 2:
+        return passages
+    pending = requested.copy()
+    primary = []
+    extras = []
+    for hit in passages:
+        versions = pending.intersection(VERSION.findall(excerpt(hit.text, 300)))
+        if versions:
+            pending.difference_update(versions)
+            primary.append(hit)
+        else:
+            extras.append(hit)
+    return primary + extras
+
+
+def build_evidence(question: str, passages: list[Fragment], limit: int) -> EvidenceSet:
+    """Apply display limits to already eligible passages."""
+    sections: dict[tuple[str, str | None], int] = {}
+    result: list[Fragment] = []
+    requested = set(VERSION.findall(question))
+    for hit in _prioritize_versions(passages, requested):
         section = (hit.doc_id, hit.section)
         if sections.get(section, 0) >= 2:
             continue
         sections[section] = sections.get(section, 0) + 1
-        seen.add(key)
-        result.append(replace(hit, text=focus(hit.text, question)))
+        result.append(hit)
         if len(result) >= limit:
             break
-    return EvidenceSet(tuple(result))
+    for passage in result:
+        requested.difference_update(VERSION.findall(excerpt(passage.text, 300)))
+    return EvidenceSet(()) if requested else EvidenceSet(tuple(result))

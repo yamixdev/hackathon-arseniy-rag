@@ -19,7 +19,7 @@ from app.application.errors import (
 )
 from app.application.models import Answer, AskCommand, Option
 from app.application.ports import AnswerCache, Generator, Reranker, Retriever
-from app.application.retrieval import PreserveOrder, build_evidence
+from app.application.retrieval import PreserveOrder, build_evidence, eligible_passages
 from app.application.validation import extract, no_answer, render
 from app.domain.access import COMPANIES
 from app.domain.evidence import EvidenceSet, Fragment
@@ -100,15 +100,15 @@ class AnswerQuestion:
         if not hits and not (await asyncio.to_thread(self.search.stats, scope.corpus_id))["chunks"]:
             raise IndexNotReady("Загрузите индекс базы знаний или запустите демо.")
         years = set(re.findall(r"\b(?:19|20)[0-9]{2}\b", question))
-        evidence = build_evidence(
+        passages = eligible_passages(
             question,
             self.reranker.rank(query, hits),
             mentioned,
             years,
             self.threshold,
-            request.top_k or self.top_k,
             historical=request.as_of is not None,
         )
+        evidence = build_evidence(question, passages, request.top_k or self.top_k)
         if self.trace:
             self.trace(hits, evidence)
         if self.event:
@@ -120,7 +120,7 @@ class AnswerQuestion:
             )
         if not evidence.fragments:
             return no_answer()
-        private = {v for hit in evidence.fragments for v in hit.visibility if v in scope.allowed}
+        private = {v for hit in passages for v in hit.visibility if v in scope.allowed}
         compare = bool(tokens & self.comparisons) or len(mentioned) > 1 or len(years) > 1
         if not company and len(private) > 1 and not compare:
             return self._clarify(private)
