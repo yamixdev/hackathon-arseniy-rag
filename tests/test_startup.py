@@ -28,7 +28,7 @@ def test_default_startup_executes_server_command(startup_settings, monkeypatch):
     calls = []
     monkeypatch.setattr(start.os, "execvp", lambda executable, command: calls.append(command))
     start.main([])
-    assert calls == [start.DEFAULT_COMMAND]
+    assert calls == [[*start.DEFAULT_COMMAND, "--no-access-log"]]
     assert not startup_settings.db_path.exists()
 
 
@@ -51,11 +51,16 @@ def test_source_preparation_precedes_server_and_overrides_demo(startup_settings,
         lambda source, workdir, db, **kwargs: calls.append(("prepare", str(source), kwargs)),
     )
     monkeypatch.setattr(start.os, "execvp", lambda exe, cmd: calls.append(("exec", cmd)))
-    start.main(["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8123"])
+    start.main(
+        ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8123", "--no-access-log"]
+    )
     assert calls[0][0] == "prepare"
     assert Path(calls[0][1]) == Path("/documents")
     assert calls[0][2]["visibility"] == "mielta,smartagro"
-    assert calls[1] == ("exec", ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8123"])
+    assert calls[1] == (
+        "exec",
+        ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8123", "--no-access-log"],
+    )
     assert not startup_settings.db_path.exists()
 
 

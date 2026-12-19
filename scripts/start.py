@@ -57,6 +57,8 @@ def main(argv: list[str] | None = None) -> None:
         command = command[1:]
     if not command:
         parser.error("Server command is empty")
+    if command[0] == "uvicorn" and "--no-access-log" not in command:
+        command = [*command, "--no-access-log"]
     os.execvp(command[0], command)
 
 
