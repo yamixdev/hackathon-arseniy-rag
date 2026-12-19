@@ -11,11 +11,31 @@ from app.application.jobs import Upload
 from app.domain.access import restrict
 from app.infrastructure.index_models import IndexedChunk, IndexedDocument
 from app.infrastructure.persistence.sqlite.catalog import Catalog
+from app.infrastructure.persistence.sqlite.database import Database
 from app.infrastructure.persistence.sqlite.revisions import key, publish
 
 
-class Documents(Catalog):
-    """Write side for a versioned collection."""
+class Documents:
+    """Write-side adapter with legacy catalog methods for existing CLI consumers."""
+
+    def __init__(self, database: Database) -> None:
+        self.db = database
+
+    def get(self, doc_id: str, corpus_id: str = "default") -> dict | None:
+        """Retain the old repository entry while delegating reads to the query adapter."""
+        return Catalog(self.db).get(doc_id, corpus_id)
+
+    def list_documents(
+        self,
+        company: str | None,
+        doc_type: str | None,
+        q: str | None,
+        limit: int,
+        offset: int,
+        corpus_id: str = "default",
+    ) -> dict:
+        """Retain CLI compatibility without inheriting the read model."""
+        return Catalog(self.db).list_documents(company, doc_type, q, limit, offset, corpus_id)
 
     def _change(self, doc_id: str, corpus_id: str, action: str) -> bool:
         statements = {

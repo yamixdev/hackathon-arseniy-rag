@@ -23,6 +23,7 @@ from app.infrastructure.ai.prompts import SYSTEM_PROMPT
 from app.infrastructure.cache.answers import SQLiteAnswerCache
 from app.infrastructure.jobs.parser import UploadHandler
 from app.infrastructure.observability.events import configure, observe
+from app.infrastructure.persistence.sqlite.catalog import Catalog as SQLiteCatalog
 from app.infrastructure.persistence.sqlite.database import Database
 from app.infrastructure.persistence.sqlite.documents import Documents
 from app.infrastructure.persistence.sqlite.knowledge import Knowledge, terms
@@ -51,7 +52,7 @@ def create_app(
             app.state.settings = settings
             app.state.knowledge = Knowledge(database)
             app.state.documents = Documents(database)
-            app.state.catalog = Catalog(app.state.documents, app.state.documents)
+            app.state.catalog = Catalog(SQLiteCatalog(database), app.state.documents)
             app.state.search = Search(app.state.knowledge)
             originals = Originals(database.path)
             documents = app.state.documents
