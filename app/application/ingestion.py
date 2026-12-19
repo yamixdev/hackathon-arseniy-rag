@@ -37,3 +37,52 @@ def prepare_batch(
     if any(item["status"] != "success" for item in results):
         raise ValueError("Corpus conversion is incomplete; inspect converted/report.json")
     return results
+
+
+class PreparedCorpus[T]:
+    """Validated documents and the durable file-set identifier prepared for publication."""
+
+    def __init__(self, documents: tuple[T, ...], snapshot: str, chunks: int) -> None:
+        self.documents = documents
+        self.snapshot = snapshot
+        self.chunks = chunks
+
+
+class CorpusSource[T](Protocol):
+    """External preparation steps used by the strict import scenario."""
+
+    def review(self) -> list[dict]: ...
+    def convert(self, entry: dict) -> dict: ...
+    def report(self, report: dict) -> None: ...
+    def stage(self) -> PreparedCorpus[T]: ...
+    def activate(self, prepared: PreparedCorpus[T], summary: dict) -> None: ...
+
+
+class CorpusPublisher[T](Protocol):
+    """Commit a complete prepared corpus with its immutable snapshot reference."""
+
+    def publish(self, prepared: PreparedCorpus[T]) -> int: ...
+
+
+class ImportCorpus[T]:
+    """Own the order that prevents incomplete conversion from reaching publication."""
+
+    def __init__(self, source: CorpusSource[T], publisher: CorpusPublisher[T]) -> None:
+        self.source = source
+        self.publisher = publisher
+
+    def run(self) -> dict:
+        """Review, prepare, commit and expose a complete snapshot."""
+        started = monotonic()
+        entries = self.source.review()
+        results = prepare_batch(entries, self.source.convert, self.source.report)
+        prepared = self.source.stage()
+        count = self.publisher.publish(prepared)
+        summary = {
+            "documents": count,
+            "chunks": prepared.chunks,
+            "cached": sum(bool(item.get("cached")) for item in results),
+            "elapsed_seconds": round(monotonic() - started, 3),
+        }
+        self.source.activate(prepared, summary)
+        return summary
