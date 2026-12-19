@@ -2,6 +2,7 @@
 
 import json
 import logging
+from collections.abc import Iterator
 from io import BytesIO
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile, ZipFile
@@ -42,7 +43,7 @@ class QuestionRow(BaseModel):
         return value
 
 
-def _xlsx_rows(raw: bytes):
+def _xlsx_rows(raw: bytes) -> Iterator[tuple[int, dict]]:
     with ZipFile(BytesIO(raw)) as archive:
         if sum(item.file_size for item in archive.infolist()) > MAX_XLSX_CONTENT:
             raise ValueError("XLSX content limit exceeded")

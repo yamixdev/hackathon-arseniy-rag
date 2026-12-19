@@ -1,8 +1,11 @@
 """Translate application failures into the public error envelope."""
 
-from fastapi import Request
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
+
+from app.application.errors import ApplicationError
 
 
 class ApiError(Exception):
@@ -44,3 +47,42 @@ async def handle_validation(request: Request, error: Exception) -> JSONResponse:
                 400, "BAD_REQUEST", "Введите вопрос длиной от 1 до 2000 символов."
             )
     return error_response(422, "VALIDATION_ERROR", "Проверьте поля и типы данных запроса.")
+
+
+def install_errors(app: FastAPI) -> None:
+    """Install transport policies without coupling application codes to HTTP."""
+    app.add_exception_handler(ApiError, handle_api_error)
+    app.add_exception_handler(RequestValidationError, handle_validation)
+
+    @app.exception_handler(ApplicationError)
+    async def application_error(request: Request, error: ApplicationError) -> JSONResponse:
+        """Map stable application codes to HTTP status codes."""
+        status = {
+            "INDEX_NOT_READY": 503,
+            "RESOURCE_UNAVAILABLE": 503,
+            "BAD_REQUEST": 400,
+            "NOT_FOUND": 404,
+            "EVALUATION_IN_PROGRESS": 409,
+            "REINDEX_IN_PROGRESS": 409,
+        }.get(error.code, 500)
+        return error_response(status, error.code, str(error))
+
+    @app.exception_handler(HTTPException)
+    async def handle_http_error(request: Request, error: HTTPException) -> JSONResponse:
+        """Preserve HTTP headers and normalize routing errors."""
+        if request.url.path.startswith("/api/"):
+            codes = {
+                404: ("NOT_FOUND", "Ресурс не найден."),
+                405: ("BAD_REQUEST", "Метод не поддерживается."),
+            }
+            code, message = codes.get(error.status_code, ("BAD_REQUEST", "Запрос отклонён."))
+            response = error_response(error.status_code, code, message)
+            if error.headers:
+                response.headers.update(error.headers)
+            return response
+        return error_response(error.status_code, "NOT_FOUND", "Страница не найдена.")
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected_error(request: Request, error: Exception) -> JSONResponse:
+        """Avoid sending exception details to the client."""
+        return error_response(500, "INTERNAL", "Внутренняя ошибка сервиса.")

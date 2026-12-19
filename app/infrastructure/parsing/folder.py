@@ -47,12 +47,7 @@ class FolderSource:
         if self.workdir.is_relative_to(self.source) or self.source.is_relative_to(self.workdir):
             raise ValueError("Documents and ingestion state directories must be separate")
         self.snapshots = Snapshots(self.workdir)
-        if self.db_path.is_file():
-            database = Database(self.db_path)
-            database.initialize()
-            active_snapshot = Documents(database).active_snapshot(self.corpus_id)
-            if active_snapshot is not None:
-                self.snapshots.project(Path(active_snapshot))
+        self.recover()
         companies = parse_visibility(self.visibility)
         self.state_manifest = self.workdir / "corpus-manifest.json"
         self.reviewed = self.workdir / "published-manifest.json"
@@ -90,6 +85,15 @@ class FolderSource:
             cache_root=self.workdir / "parsing-cache",
         )
         return self.manifest["documents"]
+
+    def recover(self) -> None:
+        """Restore compatibility views from the last durable publication pointer."""
+        if self.db_path.is_file():
+            database = Database(self.db_path)
+            database.initialize()
+            active_snapshot = Documents(database).active_snapshot(self.corpus_id)
+            if active_snapshot is not None:
+                self.snapshots.project(Path(active_snapshot))
 
     def convert(self, entry: dict) -> dict:
         """Apply verified blank-page exceptions for this source only."""

@@ -1,3 +1,5 @@
+"""Validate and load prepared records into an isolated SQLite corpus."""
+
 import argparse
 from pathlib import Path
 
@@ -11,6 +13,7 @@ from app.infrastructure.persistence.sqlite.documents import Documents
 
 
 def main() -> None:
+    """Read command arguments, validate index input and publish the complete set."""
     parser = argparse.ArgumentParser(description="Загрузить подготовленные фрагменты в SQLite.")
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--demo", action="store_true", help="Загрузить синтетические документы")

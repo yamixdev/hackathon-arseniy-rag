@@ -22,17 +22,25 @@ class CatalogReader(Protocol):
         limit: int,
         offset: int,
         corpus_id: str = "default",
-    ) -> dict: ...
+    ) -> dict:
+        """Read one bounded page under the caller's catalog filters."""
+        ...
 
-    def get(self, doc_id: str, corpus_id: str = "default") -> dict | None: ...
+    def get(self, doc_id: str, corpus_id: str = "default") -> dict | None:
+        """Read the visible record or return no result."""
+        ...
 
 
 class DocumentLifecycle(Protocol):
     """Change reversible visibility without exposing physical storage."""
 
-    def delete(self, doc_id: str, corpus_id: str = "default") -> bool: ...
+    def delete(self, doc_id: str, corpus_id: str = "default") -> bool:
+        """Hide a document reversibly and report whether it existed."""
+        ...
 
-    def restore(self, doc_id: str, corpus_id: str = "default") -> bool: ...
+    def restore(self, doc_id: str, corpus_id: str = "default") -> bool:
+        """Restore a hidden record without rebuilding its contents."""
+        ...
 
 
 class Catalog:

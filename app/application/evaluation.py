@@ -87,8 +87,13 @@ class EvaluationRun:
 class RunStore(Protocol):
     """Persist and reload a bounded evaluation history."""
 
-    def load(self) -> list[EvaluationRun]: ...
-    def save(self, run: EvaluationRun) -> None: ...
+    def load(self) -> list[EvaluationRun]:
+        """Read retained durable evaluation checkpoints in creation order."""
+        ...
+
+    def save(self, run: EvaluationRun) -> None:
+        """Persist a complete checkpoint atomically before exposing it."""
+        ...
 
 
 class Evaluations:

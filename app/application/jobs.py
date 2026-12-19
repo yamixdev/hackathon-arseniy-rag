@@ -38,12 +38,29 @@ class Job:
 class JobStore(Protocol):
     """Atomically enqueue, claim and finalize local tasks."""
 
-    def schedule(self, task_id: str) -> None: ...
-    def pending(self) -> list[str]: ...
-    def claim(self, task_id: str) -> Job | None: ...
-    def finish(self, job: Job, error: str | None) -> None: ...
-    def status(self, task_id: str) -> str: ...
-    def expired(self, seconds: int, active: set[str]) -> list[str]: ...
+    def schedule(self, task_id: str) -> None:
+        """Persist an exclusive rebuild request before acknowledging it."""
+        ...
+
+    def pending(self) -> list[str]:
+        """Recover unfinished operations from their durable input references."""
+        ...
+
+    def claim(self, task_id: str) -> Job | None:
+        """Acquire one pending operation and increment its attempt count."""
+        ...
+
+    def finish(self, job: Job, error: str | None) -> None:
+        """Commit the outcome after reconciling already published data."""
+        ...
+
+    def status(self, task_id: str) -> str:
+        """Read the externally visible state of the operation."""
+        ...
+
+    def expired(self, seconds: int, active: set[str]) -> list[str]:
+        """Return abandoned claims while excluding operations owned by this process."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -61,7 +78,9 @@ class Upload:
 class UploadStore(Protocol):
     """Create an upload and its durable job in the same transaction."""
 
-    def queue_upload(self, upload: Upload) -> None: ...
+    def queue_upload(self, upload: Upload) -> None:
+        """Persist the document placeholder and input reference in one transaction."""
+        ...
 
 
 class Jobs:

@@ -168,22 +168,27 @@ class AnswerQuestion:
                 duration_ms=round((perf_counter() - generation_started) * 1000),
                 error=error.code,
             )
-            message = "Модель недоступна. Ниже фрагменты из документов."
-            if isinstance(error, LLMConfigError):
-                message = "Проверьте адрес модели и LLM_API_KEY."
-            elif isinstance(error, LLMInvalidResponse):
-                message = (
-                    "Модель вернула некорректный формат ответа или ссылки. "
-                    "Ниже фрагменты из документов."
-                )
-
-            return replace(extract(evidence.fragments, message), generation_error=error.code)
+            return self._fallback(error, evidence)
         if cache:
             try:
                 await asyncio.to_thread(cache.put, key, answer)
             except CacheError:
                 self._record("cache_write_failed")
         return answer
+
+    @staticmethod
+    def _fallback(error: LLMError, evidence: EvidenceSet) -> Answer:
+        """Map provider failures to a source-backed answer with a stable error code."""
+        message = "Модель недоступна. Ниже фрагменты из документов."
+        if isinstance(error, LLMConfigError):
+            message = "Проверьте адрес модели и LLM_API_KEY."
+        elif isinstance(error, LLMInvalidResponse):
+            message = (
+                "Модель вернула некорректный формат ответа или ссылки. "
+                "Ниже фрагменты из документов."
+            )
+
+        return replace(extract(evidence.fragments, message), generation_error=error.code)
 
     def _record(self, event: str, **fields: object) -> None:
         """Emit only selected metadata, including provider timing without payloads."""

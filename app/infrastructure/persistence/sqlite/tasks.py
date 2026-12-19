@@ -58,7 +58,9 @@ class SQLiteJobs:
         with self.db.transaction() as conn:
             row = conn.execute(
                 """UPDATE jobs SET state='running',attempts=attempts+1,updated_at=CURRENT_TIMESTAMP
-                WHERE id=? AND state IN ('pending','retrying') RETURNING kind,payload,attempts""",
+
+ WHERE id=?
+ AND state IN ('pending','retrying') RETURNING kind,payload,attempts""",
                 (task_id,),
             ).fetchone()
             return Job(task_id, row[0], json.loads(row[1]), row[2]) if row else None
@@ -79,7 +81,12 @@ class SQLiteJobs:
                         (document,),
                     )
             conn.execute(
-                "UPDATE jobs SET state=?,progress=?,error_code=?,finished_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                """UPDATE jobs SET state=?,
+ progress=?,
+ error_code=?,
+ finished_at=CURRENT_TIMESTAMP,
+ updated_at=CURRENT_TIMESTAMP
+ WHERE id=?""",
                 (
                     JobState.SUCCEEDED if success else JobState.FAILED,
                     100 if success else 0,
@@ -124,18 +131,28 @@ class RunStorage:
             if (
                 run.state == "running"
                 and conn.execute(
-                    """SELECT 1 FROM evaluations WHERE json_extract(payload,'$.state')='running'
-                   AND NOT EXISTS (SELECT 1 FROM evaluations WHERE id=?) LIMIT 1""",
+                    """SELECT 1
+ FROM evaluations
+ WHERE json_extract(payload,'$.state')='running'
+
+ AND NOT EXISTS (SELECT 1
+ FROM evaluations
+ WHERE id=?) LIMIT 1""",
                     (run.id,),
                 ).fetchone()
             ):
                 raise RunBusy("Другой прогон уже выполняется.")
             conn.execute(
-                """INSERT INTO evaluations VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload""",
+                """INSERT INTO evaluations VALUES(?,?) ON CONFLICT(id)
+                DO UPDATE SET payload=excluded.payload""",
                 (run.id, _runs.dump_json(run).decode()),
             )
             conn.execute(
-                """DELETE FROM evaluations WHERE json_extract(payload,'$.state')!='running'
-                AND rowid NOT IN (SELECT rowid FROM evaluations ORDER BY rowid DESC LIMIT ?)""",
+                """DELETE
+ FROM evaluations
+ WHERE json_extract(payload,'$.state')!='running'
+
+ AND rowid NOT IN (SELECT rowid
+ FROM evaluations ORDER BY rowid DESC LIMIT ?)""",
                 (RECENT_RUNS,),
             )

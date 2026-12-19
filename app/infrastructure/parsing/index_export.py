@@ -139,53 +139,7 @@ def export_documents(
         raise ValueError("Manifest contains inspection errors")
     documents = []
     for entry in manifest["documents"]:
-        if not entry.get("visibility"):
-            raise ValueError(f"Visibility is not reviewed: {entry['source_path']}")
-        identity = entry["id"]
-        # IDs are artifact directory names; reject paths supplied through edited manifests.
-        if Path(identity).name != identity or identity in {".", ".."}:
-            raise ValueError(f"Invalid document ID: {identity}")
-        directory = converted / artifact_id(entry["source_path"])
-        if not directory.exists():
-            directory = converted / identity
-        metadata = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))
-        source = (source_root / entry["source_path"]).resolve()
-        if not source.is_relative_to(source_root.resolve()):
-            raise ValueError("Source path escapes the corpus directory")
-        if (
-            metadata["status"] != "success"
-            or not metadata["complete"]
-            or metadata["source_path"] != entry["source_path"]
-            or metadata["sha256"] != entry["sha256"]
-            or file_hash(source) != entry["sha256"]
-        ):
-            raise ValueError(f"Incomplete or stale conversion: {identity}")
-        for artifact in ARTIFACTS:
-            if file_hash(directory / artifact) != metadata["artifact_hashes"][artifact]:
-                raise ValueError(f"Modified conversion artifact: {identity}/{artifact}")
-        blocks = json.loads((directory / "blocks.json").read_text(encoding="utf-8"))
-        if entry["format"] == "xlsx":
-            blocks = spreadsheet_blocks(source)
-        else:
-            _locations(blocks, directory, metadata)
-        documents.append(
-            IndexedDocument(
-                id=identity,
-                owner=entry.get("owner"),
-                valid_from=entry.get("valid_from"),
-                valid_to=entry.get("valid_to"),
-                content_hash=entry["sha256"],
-                title=entry["title"],
-                source_path=entry["source_path"],
-                doc_type=entry["doc_type"],
-                visibility=entry["visibility"],
-                pages=metadata.get("pages") if entry["format"] == "pdf" else None,
-                ocr_used=metadata["ocr_used"],
-                doc_date=entry.get("doc_date"),
-                counterparty=entry.get("counterparty"),
-                chunks=chunks_from_blocks(blocks, size, overlap),
-            )
-        )
+        documents.append(export_document(entry, converted, source_root, size, overlap))
     if not documents or len({d.id for d in documents}) != len(documents):
         raise ValueError("Index must contain documents with unique IDs")
     return documents
@@ -233,3 +187,54 @@ def spreadsheet_blocks(source: Path) -> list[dict]:
     finally:
         book.close()
     return blocks
+
+
+def export_document(
+    entry: dict, converted: Path, source_root: Path, size: int, overlap: int
+) -> IndexedDocument:
+    """Verify one prepared source and map it into the canonical index contract."""
+    if not entry.get("visibility"):
+        raise ValueError(f"Visibility is not reviewed: {entry['source_path']}")
+    identity = entry["id"]
+    # IDs are artifact directory names; reject paths supplied through edited manifests.
+    if Path(identity).name != identity or identity in {".", ".."}:
+        raise ValueError(f"Invalid document ID: {identity}")
+    directory = converted / artifact_id(entry["source_path"])
+    if not directory.exists():
+        directory = converted / identity
+    metadata = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))
+    source = (source_root / entry["source_path"]).resolve()
+    if not source.is_relative_to(source_root.resolve()):
+        raise ValueError("Source path escapes the corpus directory")
+    if (
+        metadata["status"] != "success"
+        or not metadata["complete"]
+        or metadata["source_path"] != entry["source_path"]
+        or metadata["sha256"] != entry["sha256"]
+        or file_hash(source) != entry["sha256"]
+    ):
+        raise ValueError(f"Incomplete or stale conversion: {identity}")
+    for artifact in ARTIFACTS:
+        if file_hash(directory / artifact) != metadata["artifact_hashes"][artifact]:
+            raise ValueError(f"Modified conversion artifact: {identity}/{artifact}")
+    blocks = json.loads((directory / "blocks.json").read_text(encoding="utf-8"))
+    if entry["format"] == "xlsx":
+        blocks = spreadsheet_blocks(source)
+    else:
+        _locations(blocks, directory, metadata)
+    return IndexedDocument(
+        id=identity,
+        owner=entry.get("owner"),
+        valid_from=entry.get("valid_from"),
+        valid_to=entry.get("valid_to"),
+        content_hash=entry["sha256"],
+        title=entry["title"],
+        source_path=entry["source_path"],
+        doc_type=entry["doc_type"],
+        visibility=entry["visibility"],
+        pages=metadata.get("pages") if entry["format"] == "pdf" else None,
+        ocr_used=metadata["ocr_used"],
+        doc_date=entry.get("doc_date"),
+        counterparty=entry.get("counterparty"),
+        chunks=chunks_from_blocks(blocks, size, overlap),
+    )

@@ -8,6 +8,7 @@ from app.infrastructure.persistence.sqlite.documents import Documents
 
 
 def main() -> None:
+    """Remove a confirmed soft-deleted document while the service is offline."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("doc_id")
     parser.add_argument("--corpus-id", default="default")

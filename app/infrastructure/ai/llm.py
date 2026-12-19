@@ -31,7 +31,9 @@ class Settings(Protocol):
     llm_api_key: SecretStr
 
     @property
-    def llm_configured(self) -> bool: ...
+    def llm_configured(self) -> bool:
+        """Report whether all required provider settings are present."""
+        ...
 
 
 class ProviderResponse(BaseModel):

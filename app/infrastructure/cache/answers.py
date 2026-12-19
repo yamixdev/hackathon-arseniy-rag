@@ -14,7 +14,7 @@ _codec = TypeAdapter(Answer)
 class SQLiteAnswerCache:
     """Store only validated answers for a day."""
 
-    def __init__(self, db: Database):
+    def __init__(self, db: Database) -> None:
         self.db = db
 
     def get(self, key: str) -> Answer | None:
@@ -36,7 +36,11 @@ class SQLiteAnswerCache:
         """Fetch an unexpired serialized answer."""
         with self.db.connect() as db:
             row = db.execute(
-                "SELECT payload FROM answers WHERE cache_key = ? AND ts >= datetime('now', '-1 day')",
+                """SELECT payload
+ FROM answers
+ WHERE cache_key = ?
+ AND ts >= datetime('now',
+ '-1 day')""",
                 (cache_key,),
             ).fetchone()
         return row["payload"] if row else None
@@ -46,7 +50,10 @@ class SQLiteAnswerCache:
         with self.db.connect() as db:
             db.execute("DELETE FROM answers WHERE ts < datetime('now', '-1 day')")
             db.execute(
-                """INSERT INTO answers (cache_key, payload) VALUES (?, ?)
-                ON CONFLICT(cache_key) DO UPDATE SET payload = excluded.payload, ts = CURRENT_TIMESTAMP""",
+                """INSERT INTO answers (cache_key,
+ payload) VALUES (?,
+ ?)
+                ON CONFLICT(cache_key) DO UPDATE SET payload = excluded.payload,
+ ts = CURRENT_TIMESTAMP""",
                 (cache_key, payload),
             )

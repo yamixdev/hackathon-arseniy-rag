@@ -43,7 +43,10 @@ target-version = "py312"
 line-length = 100
 
 [tool.ruff.lint]
-extend-select = ["I"]
+extend-select = ["I", "C901", "PLR0912", "ANN", "D100", "D101", "D102", "D103", "E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN", "D100", "D101", "D102", "D103", "E501"]
 
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" }]

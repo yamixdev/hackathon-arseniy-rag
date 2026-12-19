@@ -34,10 +34,21 @@ class Documents(Catalog):
                     (document,),
                 )
                 db.execute(
-                    """INSERT OR IGNORE INTO garbage SELECT content_hash FROM revisions
-                    WHERE doc_id=? AND content_hash IS NOT NULL AND EXISTS(
-                    SELECT 1 FROM documents WHERE id=? AND deleted<>0)
-                    UNION SELECT content_hash FROM documents WHERE id=? AND deleted<>0 AND content_hash IS NOT NULL""",
+                    """INSERT OR IGNORE INTO garbage SELECT content_hash
+ FROM revisions
+
+ WHERE doc_id=?
+ AND content_hash IS NOT NULL
+ AND EXISTS(
+                    SELECT 1
+ FROM documents
+ WHERE id=?
+ AND deleted<>0)
+                    UNION SELECT content_hash
+ FROM documents
+ WHERE id=?
+ AND deleted<>0
+ AND content_hash IS NOT NULL""",
                     (document, document, document),
                 )
             if not db.execute(statements[action], (document,)).rowcount:
@@ -45,7 +56,11 @@ class Documents(Catalog):
             db.execute("INSERT INTO document_events(doc_id,action) VALUES(?,?)", (document, action))
             if action == "purge":
                 db.execute(
-                    "DELETE FROM jobs WHERE id=? AND kind='upload' AND json_extract(payload,'$.corpus_id')=?",
+                    """DELETE
+ FROM jobs
+ WHERE id=?
+ AND kind='upload'
+ AND json_extract(payload,'$.corpus_id')=?""",
                     (doc_id, corpus_id),
                 )
             db.execute("DELETE FROM answers")
@@ -86,8 +101,12 @@ class Documents(Catalog):
             for row in db.execute("SELECT digest FROM garbage").fetchall():
                 digest = row[0]
                 referenced = db.execute(
-                    """SELECT 1 FROM documents WHERE content_hash=?
-                  UNION ALL SELECT 1 FROM revisions WHERE content_hash=? LIMIT 1""",
+                    """SELECT 1
+ FROM documents
+ WHERE content_hash=?
+                  UNION ALL SELECT 1
+ FROM revisions
+ WHERE content_hash=? LIMIT 1""",
                     (digest, digest),
                 ).fetchone()
                 if not referenced:
@@ -107,8 +126,26 @@ class Documents(Catalog):
         )
         with self.db.transaction() as db:
             db.execute(
-                """INSERT INTO documents(id,logical_id,corpus_id,title,source_path,doc_type,visibility,status,content_hash,owner)
-                VALUES(?,?,?,?,?,'other',?,'indexing',?,?)""",
+                """INSERT INTO documents(id,
+ logical_id,
+ corpus_id,
+ title,
+ source_path,
+ doc_type,
+ visibility,
+ status,
+ content_hash,
+ owner)
+                VALUES(?,
+ ?,
+ ?,
+ ?,
+ ?,
+ 'other',
+ ?,
+ 'indexing',
+ ?,
+ ?)""",
                 (
                     key(doc_id, corpus_id),
                     doc_id,
@@ -132,8 +169,12 @@ class Documents(Catalog):
         """Publish only when the upload still awaits indexing."""
         with self.db.connect() as db:
             changed = db.execute(
-                """UPDATE documents SET status = 'indexed', pages = ?, created_at = CURRENT_TIMESTAMP
-                WHERE id = ? AND status = 'indexing'""",
+                """UPDATE documents SET status = 'indexed',
+ pages = ?,
+ created_at = CURRENT_TIMESTAMP
+
+ WHERE id = ?
+ AND status = 'indexing'""",
                 (pages, key(doc_id, corpus_id)),
             ).rowcount
             if changed:
@@ -222,7 +263,7 @@ class Documents(Catalog):
 class SQLitePublication:
     """All writes on the same connection. No I/O outside the database."""
 
-    def __init__(self, db: sqlite3.Connection, corpus_id: str, source_root: str | None):
+    def __init__(self, db: sqlite3.Connection, corpus_id: str, source_root: str | None) -> None:
         self.db = db
         self.corpus_id = corpus_id
         self.source_root = source_root
@@ -268,13 +309,49 @@ class SQLitePublication:
         db: sqlite3.Connection, document: str, corpus_id: str, doc: IndexedDocument
     ) -> None:
         db.execute(
-            """INSERT INTO documents(id,logical_id,corpus_id,title,source_path,doc_type,visibility,pages,ocr_used,doc_date,counterparty,owner,content_hash)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
-        ON CONFLICT(id) DO UPDATE SET title=excluded.title,source_path=excluded.source_path,
-        doc_type=excluded.doc_type,visibility=excluded.visibility,pages=excluded.pages,
-        ocr_used=excluded.ocr_used,doc_date=excluded.doc_date,counterparty=excluded.counterparty,
-        owner=excluded.owner,content_hash=excluded.content_hash,status='indexed',
+            """INSERT INTO documents(id,
+ logical_id,
+ corpus_id,
+ title,
+ source_path,
+ doc_type,
+ visibility,
+ pages,
+ ocr_used,
+ doc_date,
+ counterparty,
+ owner,
+ content_hash)
+        VALUES(?,
+ ?,
+ ?,
+ ?,
+ ?,
+ ?,
+ ?,
+ ?,
+ ?,
+ ?,
+ ?,
+ ?,
+ ?)
+        ON CONFLICT(id) DO UPDATE SET title=excluded.title,
+ source_path=excluded.source_path,
+
+        doc_type=excluded.doc_type,
+ visibility=excluded.visibility,
+ pages=excluded.pages,
+
+        ocr_used=excluded.ocr_used,
+ doc_date=excluded.doc_date,
+ counterparty=excluded.counterparty,
+
+        owner=excluded.owner,
+ content_hash=excluded.content_hash,
+ status='indexed',
+
         deleted=CASE WHEN documents.deleted=2 THEN 0 ELSE documents.deleted END,
+
         created_at=CURRENT_TIMESTAMP""",
             (
                 document,

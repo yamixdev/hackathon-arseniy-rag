@@ -1,5 +1,7 @@
 """Convert local documents with Docling and retain source provenance."""
 
+from __future__ import annotations
+
 import hashlib
 import json
 import os
@@ -7,8 +9,14 @@ import time
 from dataclasses import asdict, dataclass
 from importlib.metadata import version
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from docling.document_converter import DocumentConverter
+    from docling_core.types.doc import DoclingDocument, NodeItem
 
 from app.infrastructure.cache.parsing import ARTIFACTS, ParsingCache
+from app.infrastructure.parsing.completeness import check_complete
 from app.infrastructure.parsing.inventory import file_hash, inspect_source, write_json
 
 PARSER_REVISION = 2
@@ -33,7 +41,7 @@ def dependency_versions() -> dict[str, str]:
     }
 
 
-def make_converter(options: ConversionOptions):
+def make_converter(options: ConversionOptions) -> DocumentConverter:
     """Build a reusable converter with explicit Cyrillic OCR and PDF tables."""
     from docling.datamodel.base_models import InputFormat
     from docling.datamodel.pipeline_options import (
@@ -70,11 +78,10 @@ def make_converter(options: ConversionOptions):
     )
 
 
-def document_blocks(document, source_format: str) -> list[dict]:
+def document_blocks(document: DoclingDocument, source_format: str) -> list[dict]:
     """Extract structural units with real PDF pages and worksheet sections."""
     from docling_core.types.doc import (
         ContentLayer,
-        GroupItem,
         SectionHeaderItem,
         TableItem,
         TextItem,
@@ -100,12 +107,7 @@ def document_blocks(document, source_format: str) -> list[dict]:
             headings[item.level] = item.text
         section = " / ".join(headings.values()) or None
         if source_format == "xlsx":
-            ancestor = item
-            while ancestor.parent:
-                ancestor = ancestor.parent.resolve(document)
-                if isinstance(ancestor, GroupItem) and ancestor.label.value == "sheet":
-                    section = ancestor.name
-                    break
+            section = worksheet_name(item, document) or section
         if isinstance(item, TableItem):
             text = item.export_to_markdown(doc=document)
             kind = "table"
@@ -202,31 +204,9 @@ class CorpusConverter:
             blocks = document_blocks(document, record["format"])
             warnings = [str(error) for error in result.errors]
             complete = result.status.value == "success"
-            if record["format"] == "pdf":
-                expected = set(range(1, record["pages"] + 1))
-                populated = {page for b in blocks for page in b["source_pages"]}
-                missing = sorted(expected - populated - set(verified_blank_pages))
-                if missing:
-                    warnings.append(f"PDF pages without extracted content: {missing}")
-                    complete = False
-                if verified_blank_pages:
-                    warnings.append(
-                        f"Manually verified blank pages: {sorted(verified_blank_pages)}"
-                    )
             if not blocks or not markdown.strip():
                 raise ValueError("Empty conversion result")
-            if any(len(block["source_pages"]) > 1 for block in blocks):
-                warnings.append("Multi-page blocks use their first page in the backend index")
-            if record["format"] == "xlsx":
-                expected_sheets = {s["name"] for s in record["sheets"] if s["nonempty_cells"]}
-                missing_sheets = expected_sheets - {b["section"] for b in blocks}
-                if missing_sheets:
-                    complete = False
-                    warnings.append(f"Missing worksheets: {sorted(missing_sheets)}")
-                if any(s["formulas_without_cache"] for s in record["sheets"]):
-                    warnings.append(
-                        "Some formulas have no saved result; no recalculation performed"
-                    )
+            complete = check_complete(record, blocks, verified_blank_pages, warnings, complete)
             (destination / "document.md").write_text(markdown, encoding="utf-8")
             document.save_as_json(destination / "document.docling.json")
             write_json(destination / "blocks.json", blocks)
@@ -252,3 +232,15 @@ class CorpusConverter:
         except Exception as exc:
             write_json(metadata_path, {**record, "status": "error", "error": str(exc)})
             raise
+
+
+def worksheet_name(item: NodeItem, document: DoclingDocument) -> str | None:
+    """Resolve the nearest worksheet independently of text or table extraction."""
+    from docling_core.types.doc import GroupItem
+
+    ancestor = item
+    while ancestor.parent:
+        ancestor = ancestor.parent.resolve(document)
+        if isinstance(ancestor, GroupItem) and ancestor.label.value == "sheet":
+            return ancestor.name
+    return None

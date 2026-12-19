@@ -10,7 +10,9 @@ from app.domain.access import visibility
 class Converter(Protocol):
     """Report the conversion outcome without publishing the index."""
 
-    def __call__(self, entry: dict) -> dict: ...
+    def __call__(self, entry: dict) -> dict:
+        """Convert one source and return its explicit completeness outcome."""
+        ...
 
 
 def prepare_batch(
@@ -51,17 +53,33 @@ class PreparedCorpus[T]:
 class CorpusSource[T](Protocol):
     """External preparation steps used by the strict import scenario."""
 
-    def review(self) -> list[dict]: ...
-    def convert(self, entry: dict) -> dict: ...
-    def report(self, report: dict) -> None: ...
-    def stage(self) -> PreparedCorpus[T]: ...
-    def activate(self, prepared: PreparedCorpus[T], summary: dict) -> None: ...
+    def review(self) -> list[dict]:
+        """Validate source metadata before expensive external processing."""
+        ...
+
+    def convert(self, entry: dict) -> dict:
+        """Extract reusable content without modifying the active publication."""
+        ...
+
+    def report(self, report: dict) -> None:
+        """Persist diagnostics for the current preparation attempt."""
+        ...
+
+    def stage(self) -> PreparedCorpus[T]:
+        """Prepare immutable artifacts independently of the active index."""
+        ...
+
+    def activate(self, prepared: PreparedCorpus[T], summary: dict) -> None:
+        """Project the file set only after its publication was committed."""
+        ...
 
 
 class CorpusPublisher[T](Protocol):
     """Commit a complete prepared corpus with its immutable snapshot reference."""
 
-    def publish(self, prepared: PreparedCorpus[T]) -> int: ...
+    def publish(self, prepared: PreparedCorpus[T]) -> int:
+        """Commit all prepared records and their immutable snapshot reference."""
+        ...
 
 
 class ImportCorpus[T]:

@@ -120,7 +120,8 @@ class Knowledge:
             row = db.execute(
                 f"""SELECT count(DISTINCT d.id) AS documents,count(c.id) AS chunks,
                 (SELECT count(*) FROM chunks sc JOIN documents sd ON sd.id=sc.doc_id
-                  WHERE sd.corpus_id=:corpus AND sd.status='indexed' AND sd.deleted=0) AS stored_chunks,
+                  WHERE sd.corpus_id=:corpus AND sd.status='indexed'
+                  AND sd.deleted=0) AS stored_chunks,
                 max(r.created_at) AS indexed_at FROM documents d JOIN revisions r ON r.doc_id=d.id
                 JOIN chunks c ON c.revision=r.id WHERE {_EFFECTIVE}""",
                 {"corpus": corpus_id, "day": (as_of or date.today()).isoformat()},
@@ -170,7 +171,8 @@ class Knowledge:
             return []
         with self.db.connect() as db:
             rows = db.execute(
-                f"""SELECT c.id, d.logical_id AS doc_id,r.title,r.doc_type,d.visibility,d.owner,c.revision,c.locator,
+                f"""SELECT c.id, d.logical_id AS doc_id,r.title,r.doc_type,d.visibility,d.owner,
+                    c.revision,c.locator,
                     c.page, c.section, c.text, c.tokens, c.section_tokens,
                     -bm25(chunks_fts, 1.0, 0.4) AS score
                     FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid

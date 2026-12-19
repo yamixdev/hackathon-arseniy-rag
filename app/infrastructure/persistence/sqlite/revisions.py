@@ -47,8 +47,24 @@ def _insert_chunks(
     for position, chunk in enumerate(chunks):
         body_terms = terms(chunk.text)
         db.execute(
-            """INSERT INTO chunks (doc_id, revision,locator,ord, page, section, text, tokens, section_tokens, token_count)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO chunks (doc_id,
+ revision,locator,ord,
+ page,
+ section,
+ text,
+ tokens,
+ section_tokens,
+ token_count)
+            VALUES (?,
+ ?,
+ ?,
+ ?,
+ ?,
+ ?,
+ ?,
+ ?,
+ ?,
+ ?)""",
             (
                 doc_id,
                 revision,

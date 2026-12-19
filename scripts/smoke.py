@@ -1,3 +1,5 @@
+"""Exercise the public HTTP contract against a running isolated service."""
+
 import argparse
 import json
 from time import monotonic, sleep
@@ -6,6 +8,7 @@ from uuid import uuid4
 
 
 def request(base_url: str, path: str, payload: dict | None = None) -> dict:
+    """Send one bounded JSON request to the selected service."""
     data = json.dumps(payload).encode() if payload is not None else None
     headers = {"Content-Type": "application/json"} if data is not None else {}
     with urlopen(
@@ -15,6 +18,7 @@ def request(base_url: str, path: str, payload: dict | None = None) -> dict:
 
 
 def check_evaluation(base_url: str) -> None:
+    """Validate the expected public response of this smoke scenario."""
     question = "Какие тарифы  на\nабонентское обслуживание?"
     rows = [{"id": number, "question": question} for number in range(1, 52)]
     payload = "\n".join(json.dumps(row, ensure_ascii=False) for row in rows).encode()
@@ -53,6 +57,7 @@ def check_evaluation(base_url: str) -> None:
 
 
 def main() -> None:
+    """Run the demo scenarios and validate their public responses."""
     parser = argparse.ArgumentParser(description="Проверка демо через работающий HTTP-сервер.")
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     args = parser.parse_args()
@@ -104,7 +109,8 @@ def main() -> None:
 
     check_evaluation(base_url)
     print(
-        "HTTP: health, тарифы, оборудование, договор, сравнение, фильтр, отказ, уточнение и экспорт 51 вопроса."
+        "HTTP: health, тарифы, оборудование, договор, сравнение, фильтр, отказ,"
+        " уточнение и экспорт 51 вопроса."
     )
 
 

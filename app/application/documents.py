@@ -13,15 +13,25 @@ class DocumentIdentity(Protocol):
     """Minimum metadata required to prevent duplicate documents."""
 
     @property
-    def id(self) -> str: ...
+    def id(self) -> str:
+        """Return the stable logical identity within its corpus."""
+        ...
 
 
 class Publication[T](Protocol):
     """Write side bound to one transaction and one corpus."""
 
-    def populated(self) -> bool: ...
-    def upsert(self, document: T) -> None: ...
-    def retire_missing(self, active: set[str]) -> None: ...
+    def populated(self) -> bool:
+        """Report whether the target corpus already contains a publication."""
+        ...
+
+    def upsert(self, document: T) -> None:
+        """Publish one validated document within the caller's transaction."""
+        ...
+
+    def retire_missing(self, active: set[str]) -> None:
+        """Hide sources absent from this complete folder snapshot."""
+        ...
 
 
 def publish_batch[T: DocumentIdentity](

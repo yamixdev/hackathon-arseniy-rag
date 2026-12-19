@@ -18,11 +18,12 @@ _output = TypeAdapter(tuple[list[IndexedChunk], int | None])
 class UploadHandler:
     """Read a verified original and publish its parsed fragments once."""
 
-    def __init__(self, documents: Documents, originals: Originals):
+    def __init__(self, documents: Documents, originals: Originals) -> None:
         self.documents = documents
         self.originals = originals
 
     def __call__(self, job: Job) -> None:
+        """Verify the original, execute the registered parser and publish once."""
         digest = job.payload["digest"]
         raw = self.originals.path(digest).read_bytes()
         if hashlib.sha256(raw).hexdigest() != digest:

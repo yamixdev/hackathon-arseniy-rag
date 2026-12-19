@@ -173,6 +173,10 @@ def test_rapidocr_uses_writable_model_cache(tmp_path, monkeypatch):
     monkeypatch.setenv("RAPIDOCR_MODEL_DIR", str(cache))
     converter = make_converter(ConversionOptions())
     pipeline = converter.format_to_options[InputFormat.PDF].pipeline_options
+    from docling.datamodel.pipeline_options import PdfPipelineOptions, RapidOcrOptions
+
+    assert isinstance(pipeline, PdfPipelineOptions)
+    assert isinstance(pipeline.ocr_options, RapidOcrOptions)
     assert pipeline.ocr_options.rapidocr_params["Global.model_root_dir"] == str(cache.resolve())
 
 

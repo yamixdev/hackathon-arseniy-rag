@@ -70,33 +70,7 @@ def build_manifest(
         try:
             record = inspect_source(path, root)
             old = old_records.get(record["source_path"], {})
-            for field in (
-                "id",
-                "owner",
-                "valid_from",
-                "valid_to",
-                "title",
-                "doc_type",
-                "visibility",
-                "doc_date",
-                "counterparty",
-            ):
-                if field in old:
-                    record[field] = old[field]
-            if old.get("sha256") == record["sha256"] and "verified_blank_pages" in old:
-                record["verified_blank_pages"] = old["verified_blank_pages"]
-            if old.get("default_visibility") == old.get("visibility"):
-                if default_visibility is not None:
-                    record["visibility"] = []
-                elif "default_visibility" in old:
-                    record["default_visibility"] = old["default_visibility"]
-            if not record["visibility"] and default_visibility:
-                folder, separator, _ = record["source_path"].partition("/")
-                if separator and folder.casefold() in COMPANY_IDS | {"shared"}:
-                    record["visibility"] = [folder.casefold()]
-                else:
-                    record["visibility"] = list(default_visibility)
-                record["default_visibility"] = list(record["visibility"])
+            record = review_record(record, old, default_visibility)
             records.append(record)
         except Exception as exc:  # noqa: BLE001 - inspect every file in a batch
             relative = path.relative_to(root).as_posix()
@@ -152,4 +126,36 @@ def inspect_source(path: Path, root: Path) -> dict:
         finally:
             workbook.close()
             cached.close()
+    return record
+
+
+def review_record(record: dict, old: dict, default_visibility: list[str] | None) -> dict:
+    """Apply reviewed metadata while tracking values inherited from defaults."""
+    for field in (
+        "id",
+        "owner",
+        "valid_from",
+        "valid_to",
+        "title",
+        "doc_type",
+        "visibility",
+        "doc_date",
+        "counterparty",
+    ):
+        if field in old:
+            record[field] = old[field]
+    if old.get("sha256") == record["sha256"] and "verified_blank_pages" in old:
+        record["verified_blank_pages"] = old["verified_blank_pages"]
+    if old.get("default_visibility") == old.get("visibility"):
+        if default_visibility is not None:
+            record["visibility"] = []
+        elif "default_visibility" in old:
+            record["default_visibility"] = old["default_visibility"]
+    if not record["visibility"] and default_visibility:
+        folder, separator, _ = record["source_path"].partition("/")
+        if separator and folder.casefold() in COMPANY_IDS | {"shared"}:
+            record["visibility"] = [folder.casefold()]
+        else:
+            record["visibility"] = list(default_visibility)
+        record["default_visibility"] = list(record["visibility"])
     return record
