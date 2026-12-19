@@ -169,3 +169,13 @@ def test_evaluation_has_durable_attempt_and_terminal_metadata(database):
     assert run.created_at
     assert run.finished_at is not None
     assert run.job_state.value == "succeeded"
+
+
+def test_storage_unavailability_has_an_application_error(tmp_path):
+    """Callers handle a stable failure without importing the SQL driver."""
+    from app.application.errors import InfrastructureError
+    from app.infrastructure.persistence.sqlite.knowledge import Knowledge
+
+    missing = Database(tmp_path / "absent" / "index.db")
+    with pytest.raises(InfrastructureError):
+        Knowledge(missing).stats()

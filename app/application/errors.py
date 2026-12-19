@@ -57,3 +57,9 @@ class LLMInvalidResponse(LLMError):
     """The returned payload or citation set is invalid."""
 
     code = "LLM_INVALID_RESPONSE"
+
+
+class InfrastructureError(ApplicationError):
+    """An external resource cannot complete an operation."""
+
+    code = "RESOURCE_UNAVAILABLE"

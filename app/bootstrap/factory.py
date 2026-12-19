@@ -154,6 +154,7 @@ def create_app(
         """Map stable application codes to HTTP status codes."""
         status = {
             "INDEX_NOT_READY": 503,
+            "RESOURCE_UNAVAILABLE": 503,
             "BAD_REQUEST": 400,
             "NOT_FOUND": 404,
             "EVALUATION_IN_PROGRESS": 409,

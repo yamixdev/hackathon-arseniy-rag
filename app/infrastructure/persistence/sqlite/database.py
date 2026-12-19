@@ -5,6 +5,8 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
+from app.application.errors import InfrastructureError
+
 SCHEMA = Path(__file__).with_name("schema.sql")
 
 
@@ -17,12 +19,17 @@ class Database:
     @contextmanager
     def connect(self) -> Generator[sqlite3.Connection]:
         """Enable foreign keys and close the connection on every exit path."""
-        connection = sqlite3.connect(self.path, timeout=5)
+        try:
+            connection = sqlite3.connect(self.path, timeout=5)
+        except sqlite3.OperationalError as error:
+            raise InfrastructureError("Хранилище временно недоступно.") from error
         connection.row_factory = sqlite3.Row
         try:
             connection.execute("PRAGMA foreign_keys = ON")
             with connection:
                 yield connection
+        except sqlite3.OperationalError as error:
+            raise InfrastructureError("Операция с хранилищем временно недоступна.") from error
         finally:
             connection.close()
 
