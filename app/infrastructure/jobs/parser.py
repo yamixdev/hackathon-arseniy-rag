@@ -3,13 +3,12 @@
 import hashlib
 import subprocess
 import sys
-from pathlib import Path
 
 from pydantic import TypeAdapter
 
 from app.application.jobs import Job
 from app.infrastructure.index_models import IndexedChunk
-from app.infrastructure.parsing.uploads import parse_upload
+from app.infrastructure.parsing.uploads import PARSERS, parse_upload
 from app.infrastructure.persistence.sqlite.documents import Documents
 from app.infrastructure.storage.originals import Originals
 
@@ -29,9 +28,9 @@ class UploadHandler:
         if hashlib.sha256(raw).hexdigest() != digest:
             raise ValueError("Invalid source checksum")
         filename = job.payload["filename"]
-        if Path(filename).suffix.lower() == ".pdf":
+        if PARSERS.needs_process(filename):
             result = subprocess.run(
-                [sys.executable, "-m", "app.infrastructure.jobs.parser"],
+                [sys.executable, "-m", "app.infrastructure.jobs.parser", filename],
                 input=raw,
                 capture_output=True,
                 timeout=90,
@@ -44,4 +43,4 @@ class UploadHandler:
 
 
 if __name__ == "__main__":
-    sys.stdout.buffer.write(_output.dump_json(parse_upload("upload.pdf", sys.stdin.buffer.read())))
+    sys.stdout.buffer.write(_output.dump_json(parse_upload(sys.argv[1], sys.stdin.buffer.read())))

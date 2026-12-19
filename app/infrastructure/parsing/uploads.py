@@ -1,11 +1,13 @@
 """Fast parsers for trusted interactive uploads."""
 
 import re
+from collections.abc import Callable
 from io import BytesIO
 from pathlib import PurePosixPath
 
 from pypdf import PdfReader
 
+from app.domain.content import ExtractedDocument, TextBlock
 from app.infrastructure.index_models import IndexedChunk
 
 MAX_PDF_PAGES = 500
@@ -52,12 +54,12 @@ def text_chunks(text: str, page: int | None = None) -> list[IndexedChunk]:
     return chunks
 
 
-def _pdf(raw: bytes) -> tuple[list[IndexedChunk], int | None]:
+def _pdf(raw: bytes) -> ExtractedDocument:
     reader = PdfReader(BytesIO(raw))
     pages = len(reader.pages)
     if pages > MAX_PDF_PAGES:
         raise ValueError("Too many PDF pages")
-    chunks = []
+    blocks = []
     size = 0
     for number, page in enumerate(reader.pages, 1):
         text = page.extract_text()
@@ -66,20 +68,58 @@ def _pdf(raw: bytes) -> tuple[list[IndexedChunk], int | None]:
             raise ValueError("PDF text limit exceeded")
         if not text.strip() and (page.get_contents() is not None or "/Annots" in page):
             raise ValueError("Unreadable PDF page. Import via OCR.")
-        chunks.extend(text_chunks(text, page=number))
-    return chunks, pages
+        blocks.append(TextBlock(text, page=number, locator=f"page:{number}"))
+    return ExtractedDocument(tuple(blocks), pages)
 
 
-def _text(raw: bytes) -> tuple[list[IndexedChunk], int | None]:
-    return text_chunks(raw.decode("utf-8-sig")), None
+def _text(raw: bytes) -> ExtractedDocument:
+    return ExtractedDocument((TextBlock(raw.decode("utf-8-sig")),))
 
 
-PARSERS = {".pdf": _pdf, ".md": _text, ".txt": _text}
+class ParserRegistry:
+    """Select an extractor by registered format without changing the chunk strategy."""
+
+    def __init__(self) -> None:
+        self.isolated: set[str] = set()
+        self.parsers: dict[str, Callable[[bytes], ExtractedDocument]] = {}
+
+    def register(
+        self, suffix: str, parser: Callable[[bytes], ExtractedDocument], *, isolated: bool = False
+    ) -> None:
+        """Register a format explicitly for this ingestion channel."""
+        self.parsers[suffix.casefold()] = parser
+        if isolated:
+            self.isolated.add(suffix.casefold())
+
+    def needs_process(self, filename: str) -> bool:
+        """Expose a capability without coupling execution to a file extension."""
+        return PurePosixPath(filename).suffix.casefold() in self.isolated
+
+    def extract(self, filename: str, raw: bytes) -> ExtractedDocument:
+        """Extract reusable source units before producing search chunks."""
+        return self.parsers[PurePosixPath(filename).suffix.casefold()](raw)
+
+
+def chunk_content(content: ExtractedDocument) -> tuple[list[IndexedChunk], int | None]:
+    """Apply the current text splitter to parser-neutral source units."""
+    chunks = []
+    for block in content.blocks:
+        for chunk in text_chunks(block.text, page=block.page):
+            if block.locator:
+                chunk.locator = f"{block.locator} {chunk.locator or ''}".strip()
+            if block.section and chunk.section is None:
+                chunk.section = block.section
+            chunks.append(chunk)
+    if not chunks:
+        raise ValueError("No searchable text")
+    return chunks, content.pages
+
+
+PARSERS = ParserRegistry()
+for suffix, parser in ((".pdf", _pdf), (".md", _text), (".txt", _text)):
+    PARSERS.register(suffix, parser, isolated=suffix == ".pdf")
 
 
 def parse_upload(filename: str, raw: bytes) -> tuple[list[IndexedChunk], int | None]:
-    """Fail the complete document when a nonempty page is unreadable."""
-    chunks, pages = PARSERS[PurePosixPath(filename).suffix.lower()](raw)
-    if not chunks:
-        raise ValueError("No searchable text")
-    return chunks, pages
+    """Run extraction and chunking through separate replaceable boundaries."""
+    return chunk_content(PARSERS.extract(filename, raw))
