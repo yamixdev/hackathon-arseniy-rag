@@ -41,7 +41,7 @@ jobs:
         run: uv run --no-sync ruff format --check app scripts tests
       - name: Type checks and client behavior
         run: |
-          uv run --no-sync ty check app scripts
+          uv run --no-sync ty check app scripts tests
           node --test tests/e2e/client.test.cjs
       - name: Tests
         run: |

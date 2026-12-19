@@ -5,13 +5,15 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
+from app.domain.errors import DomainError
+
 CORPUS_PATTERN = r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"
 
 
 def corpus(value: str) -> str:
     """Validate a stable namespace before using it as a storage key."""
     if not re.fullmatch(CORPUS_PATTERN, value):
-        raise ValueError("Invalid corpus id")
+        raise DomainError("Invalid corpus id")
     return value
 
 
@@ -24,7 +26,7 @@ class Period:
 
     def __post_init__(self) -> None:
         if self.end is not None and self.end <= self.start:
-            raise ValueError("Invalid effective period")
+            raise DomainError("Invalid effective period")
 
 
 DocumentType = Literal["manual", "regulation", "contract", "act", "protocol", "other"]

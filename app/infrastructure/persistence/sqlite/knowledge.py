@@ -7,6 +7,7 @@ from datetime import date
 
 import snowballstemmer
 
+from app.application.ports import IndexStats
 from app.domain.access import COMPANIES, COMPANY_IDS, SearchScope
 from app.domain.evidence import Fragment
 from app.infrastructure.persistence.sqlite.database import Database
@@ -113,7 +114,7 @@ class Knowledge:
     def __init__(self, database: Database) -> None:
         self.db = database
 
-    def stats(self, corpus_id: str = "default", *, as_of: date | None = None) -> dict:
+    def stats(self, corpus_id: str = "default", *, as_of: date | None = None) -> IndexStats:
         """Distinguish current availability from the total stored index size."""
         with self.db.connect() as db:
             row = db.execute(
@@ -124,7 +125,12 @@ class Knowledge:
                 JOIN chunks c ON c.revision=r.id WHERE {_EFFECTIVE}""",
                 {"corpus": corpus_id, "day": (as_of or date.today()).isoformat()},
             ).fetchone()
-        stats = dict(row)
+        stats: IndexStats = {
+            "documents": row["documents"],
+            "chunks": row["chunks"],
+            "stored_chunks": row["stored_chunks"],
+            "indexed_at": row["indexed_at"],
+        }
         if stats["indexed_at"]:
             stats["indexed_at"] = stats["indexed_at"].replace(" ", "T") + "Z"
         return stats

@@ -9,9 +9,9 @@ from time import perf_counter
 from typing import Literal, Protocol
 from uuid import uuid4
 
-from app.application.answering import AnswerQuestion
 from app.application.errors import ApplicationError
 from app.application.models import AskCommand
+from app.application.ports import Answerer
 from app.domain.access import SearchScope
 
 logger = logging.getLogger(__name__)
@@ -83,7 +83,7 @@ class RunStore(Protocol):
 class Evaluations:
     """Serialize evaluation runs while isolating individual failures."""
 
-    def __init__(self, answer_service: AnswerQuestion, store: RunStore) -> None:
+    def __init__(self, answer_service: Answerer, store: RunStore) -> None:
         self.answers = answer_service
         self._lock = Lock()
         self.store = store

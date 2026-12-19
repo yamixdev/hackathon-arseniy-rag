@@ -15,7 +15,7 @@ QUESTIONS = (EvaluationQuestion(1, "sensor"),)
 class Offline:
     """Answer without a network or document corpus."""
 
-    async def answer(self, request, *, evaluation):
+    async def answer(self, request, *, evaluation=False):
         return Answer("ok", "sensor")
 
 

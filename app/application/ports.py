@@ -1,11 +1,26 @@
 """Narrow boundaries consumed by the answer scenario."""
 
 from datetime import date
-from typing import Protocol
+from typing import Protocol, TypedDict
 
-from app.application.models import Answer, Generation
+from app.application.models import Answer, AskCommand, Generation
 from app.domain.access import SearchScope
 from app.domain.evidence import EvidenceSet, Fragment
+
+
+class IndexStats(TypedDict):
+    """Public readiness counters with a distinct physical storage count."""
+
+    documents: int
+    chunks: int
+    stored_chunks: int
+    indexed_at: str | None
+
+
+class Answerer(Protocol):
+    """The one answer operation reused by interactive and batch clients."""
+
+    async def answer(self, request: AskCommand, *, evaluation: bool = False) -> Answer: ...
 
 
 class Retriever(Protocol):
@@ -14,7 +29,7 @@ class Retriever(Protocol):
     def search(
         self, query: str, company: str | None, k: int, *, scope: SearchScope, as_of: date | None
     ) -> list[Fragment]: ...
-    def stats(self, corpus_id: str = "default", *, as_of: date | None = None) -> dict: ...
+    def stats(self, corpus_id: str = "default", *, as_of: date | None = None) -> IndexStats: ...
 
 
 class Reranker(Protocol):

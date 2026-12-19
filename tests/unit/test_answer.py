@@ -10,6 +10,10 @@ from app.domain.evidence import Fragment
 class Manual:
     """One already authorized search hit."""
 
+    def stats(self, corpus_id="default", *, as_of=None):
+        """Expose the same empty-index contract as production retrieval."""
+        return {"documents": 1, "chunks": 1, "stored_chunks": 1, "indexed_at": None}
+
     def search(self, query, company, k, *, scope, as_of):
         return [
             Fragment(

@@ -83,14 +83,20 @@ def test_recovery_keeps_reviewed_visibility(tmp_path):
     write_json(state / "corpus-manifest.json", previous)
     docs = Documents(Database(db))
     ingest_directory(source, state, db)
-    assert docs.get(entry["id"])["visibility"] == ["mielta"]
+    found = docs.get(entry["id"])
+    assert found is not None
+    assert found["visibility"] == ["mielta"]
     path.write_bytes(b"temporarily unreadable")
     with pytest.raises(ValueError):
         ingest_directory(source, state, db)
-    assert docs.get(entry["id"])["visibility"] == ["mielta"]
+    found = docs.get(entry["id"])
+    assert found is not None
+    assert found["visibility"] == ["mielta"]
     path.write_bytes(original)
     ingest_directory(source, state, db)
-    assert docs.get(entry["id"])["visibility"] == ["mielta"]
+    found = docs.get(entry["id"])
+    assert found is not None
+    assert found["visibility"] == ["mielta"]
 
 
 def test_shared_is_exclusive_in_index_schema():

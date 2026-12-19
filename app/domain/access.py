@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.domain.documents import corpus
+from app.domain.errors import DomainError
 
 type CompanyId = Literal["mielta", "smartagro", "agrodinamika"]
 type VisibilityId = CompanyId | Literal["shared"]
@@ -21,9 +22,9 @@ def visibility(values: Iterable[str]) -> list[str]:
     """Normalize once for every input channel, rejecting ambiguous assignments."""
     allowed = sorted(set(values))
     if not allowed or not set(allowed) <= COMPANY_IDS | {"shared"}:
-        raise ValueError("Missing or unknown company")
+        raise DomainError("Missing or unknown company")
     if "shared" in allowed and len(allowed) != 1:
-        raise ValueError("Use shared by itself")
+        raise DomainError("Use shared by itself")
     return allowed
 
 
@@ -43,7 +44,7 @@ class SearchScope:
     def __post_init__(self) -> None:
         corpus(self.corpus_id)
         if not self.allowed <= COMPANY_IDS:
-            raise ValueError("Unknown company")
+            raise DomainError("Unknown company")
 
     def narrow(self, company: str | None) -> "SearchScope":
         """A filter can only remove permissions."""
