@@ -150,14 +150,24 @@ class AnswerQuestion:
                 if cached is not None:
                     return cached
             except CacheError:
-                logger.warning("Answer cache read failed")
+                self._record("cache_read_failed")
+        generation_started = perf_counter()
         try:
             draft = await self.generator.generate(
                 request.question, company, history, evidence, evaluation=evaluation
             )
             answer = render(draft, evidence.fragments)
+            self._record(
+                "generation_finished",
+                duration_ms=round((perf_counter() - generation_started) * 1000),
+                error=None,
+            )
         except LLMError as error:
-            logger.warning("LLM fallback (%s)", type(error).__name__)
+            self._record(
+                "generation_finished",
+                duration_ms=round((perf_counter() - generation_started) * 1000),
+                error=error.code,
+            )
             message = "Модель недоступна. Ниже фрагменты из документов."
             if isinstance(error, LLMConfigError):
                 message = "Проверьте адрес модели и LLM_API_KEY."
@@ -172,8 +182,15 @@ class AnswerQuestion:
             try:
                 await asyncio.to_thread(cache.put, key, answer)
             except CacheError:
-                logger.warning("Answer cache write failed")
+                self._record("cache_write_failed")
         return answer
+
+    def _record(self, event: str, **fields: object) -> None:
+        """Emit only selected metadata, including provider timing without payloads."""
+        if self.event:
+            self.event(event, **fields)
+        else:
+            logger.info(event)
 
     def _cache_key(
         self, request: AskCommand, company: str | None, history: list[str], evidence: EvidenceSet
