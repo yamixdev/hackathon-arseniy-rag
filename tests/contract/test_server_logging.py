@@ -56,7 +56,14 @@ def test_default_startup_hides_search_text(tmp_path):
             except HTTPError as error:
                 assert error.code == 503
         finally:
-            server.terminate()
+            if os.name == "nt":
+                subprocess.run(
+                    ["taskkill", "/PID", str(server.pid), "/T", "/F"],
+                    capture_output=True,
+                    check=False,
+                )
+            else:
+                server.terminate()
             server.wait(timeout=10)
         output.seek(0)
         assert marker not in output.read()
