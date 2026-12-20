@@ -46,7 +46,7 @@ jobs:
       - name: Tests
         run: |
           uv run --no-sync python -m coverage run -m pytest -q
-          uv run --no-sync python -m coverage report --fail-under=87.30
+          uv run --no-sync python -m coverage report --fail-under=90.50
           uv run --no-sync python -m coverage report --include="app/domain/*" --fail-under=95
           uv run --no-sync python -m coverage report --include="app/application/*" --fail-under=90
           uv run --no-sync python -m coverage report --include="app/infrastructure/*" --fail-under=80
