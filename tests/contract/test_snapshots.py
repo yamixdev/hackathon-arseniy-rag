@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.application.errors import InfrastructureError
 from app.infrastructure.index_models import IndexedChunk, IndexedDocument
 from app.infrastructure.persistence.sqlite.database import Database
 from app.infrastructure.persistence.sqlite.documents import Documents
@@ -121,7 +122,6 @@ def test_period_rejected_before_conversion(publication):
 
 def test_sql_failure_keeps_published_files(publication):
     """A rejected transaction cannot replace the artifacts of the active snapshot."""
-    import sqlite3
 
     from app.bootstrap.ingestion import ingest_directory
 
@@ -136,7 +136,7 @@ def test_sql_failure_keeps_published_files(publication):
             "CREATE TRIGGER reject_chunks BEFORE INSERT ON chunks "
             "BEGIN SELECT RAISE(ABORT, 'rejected'); END"
         )
-    with pytest.raises(sqlite3.IntegrityError):
+    with pytest.raises(InfrastructureError):
         ingest_directory(source, work, database.path)
     assert (work / "index.json").read_bytes() == before
     assert all((work / p).read_bytes() == data for p, data in markdown.items())

@@ -3,6 +3,7 @@
 import os
 from importlib.metadata import PackageNotFoundError
 
+from app.application.errors import ApplicationError
 from app.bootstrap.config import Settings
 from app.presentation.cli.start import arguments
 
@@ -39,7 +40,7 @@ def main(argv: list[str] | None = None) -> None:
             Documents(database).import_documents(DEMO_DOCUMENTS, if_empty=True)
     except PackageNotFoundError:
         parser.error("Parsing dependencies are missing; rebuild with --build-arg INSTALL_PARSING=1")
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError, ApplicationError) as exc:
         from app.infrastructure.persistence.sqlite.database import Database
         from app.infrastructure.persistence.sqlite.knowledge import Knowledge
 

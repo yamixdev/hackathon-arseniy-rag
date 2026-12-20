@@ -218,3 +218,15 @@ def test_cancelled_rebuild_cannot_be_claimed_again(database):
     service.run(identifier)
     assert not executed
     assert service.get(identifier)["status"] == "error"
+
+
+def test_rejected_storage_write_has_a_stable_adapter_error(database):
+    """SQL constraint failures preserve their cause without leaking a driver contract."""
+    from app.application.errors import InfrastructureError
+
+    with database.connect() as connection:
+        connection.execute("CREATE TABLE unique_values(value TEXT UNIQUE)")
+        connection.execute("INSERT INTO unique_values VALUES ('one')")
+    with pytest.raises(InfrastructureError):
+        with database.connect() as connection:
+            connection.execute("INSERT INTO unique_values VALUES ('one')")

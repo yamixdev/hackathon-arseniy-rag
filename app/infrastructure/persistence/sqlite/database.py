@@ -21,14 +21,14 @@ class Database:
         """Enable foreign keys and close the connection on every exit path."""
         try:
             connection = sqlite3.connect(self.path, timeout=5)
-        except sqlite3.OperationalError as error:
+        except sqlite3.Error as error:
             raise InfrastructureError("Хранилище временно недоступно.") from error
         connection.row_factory = sqlite3.Row
         try:
             connection.execute("PRAGMA foreign_keys = ON")
             with connection:
                 yield connection
-        except sqlite3.OperationalError as error:
+        except sqlite3.Error as error:
             raise InfrastructureError("Операция с хранилищем временно недоступна.") from error
         finally:
             connection.close()

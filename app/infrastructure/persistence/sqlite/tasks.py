@@ -5,6 +5,7 @@ import sqlite3
 
 from pydantic import TypeAdapter
 
+from app.application.errors import InfrastructureError
 from app.application.evaluation import RECENT_RUNS, EvaluationRun, RunBusy
 from app.application.jobs import Job, MissingJob, ReindexBusy
 from app.domain.jobs import JobState
@@ -26,7 +27,9 @@ class SQLiteJobs:
                     "INSERT INTO jobs(id,kind,payload,state) VALUES(?,'reindex','{}','pending')",
                     (task_id,),
                 )
-        except sqlite3.IntegrityError as exc:
+        except InfrastructureError as exc:
+            if not isinstance(exc.__cause__, sqlite3.IntegrityError):
+                raise
             raise ReindexBusy("Переиндексация уже запущена.") from exc
 
     def pending(self) -> list[str]:

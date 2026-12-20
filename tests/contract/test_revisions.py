@@ -1,10 +1,10 @@
 """Corpus, history and publication contracts."""
 
-import sqlite3
 from datetime import date
 
 import pytest
 
+from app.application.errors import InfrastructureError
 from app.domain.access import SearchScope
 from app.infrastructure.index_models import IndexedChunk, IndexedDocument
 from app.infrastructure.persistence.sqlite.database import Database
@@ -48,7 +48,7 @@ def test_history_scope_rollback_and_purge(tmp_path):
         conn.execute(
             "CREATE TRIGGER stop BEFORE INSERT ON chunks BEGIN SELECT RAISE(ABORT,'rollback'); END;"
         )
-    with pytest.raises(sqlite3.IntegrityError):
+    with pytest.raises(InfrastructureError):
         store.import_documents([record("broken", "2024-02-01")], if_empty=False)
     assert search.search("old", as_of=date(2024, 12, 31))
     assert not store.purge("manual")
