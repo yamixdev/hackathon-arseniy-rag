@@ -108,6 +108,13 @@ class Documents:
         from app.infrastructure.storage.snapshots import Snapshots
 
         with self.db.transaction() as db:
+            for path in originals.root.glob("*"):
+                if path.is_file() and len(path.name) == 64:
+                    try:
+                        originals.path(path.name)
+                    except ValueError:
+                        continue
+                    db.execute("INSERT OR IGNORE INTO garbage(digest) VALUES(?)", (path.name,))
             artifacts = db.execute("SELECT * FROM artifact_garbage").fetchall()
             for item in artifacts:
                 snapshot = Path(item["snapshot_path"])

@@ -141,6 +141,9 @@ def test_sql_failure_keeps_published_files(publication):
     assert (work / "index.json").read_bytes() == before
     assert all((work / p).read_bytes() == data for p, data in markdown.items())
     assert Knowledge(database).search("Initial")
+    from app.infrastructure.storage.originals import Originals
+
+    assert len(list(Originals(database.path).root.iterdir())) == 1
 
 
 def test_restart_repairs_files_from_committed_snapshot(publication):

@@ -4,6 +4,8 @@ import json
 from datetime import date
 from pathlib import Path
 
+import structlog
+
 from app.application.ingestion import PreparedCorpus
 from app.domain.access import parse_visibility
 from app.domain.documents import Period, corpus
@@ -91,6 +93,7 @@ class FolderSource:
         if self.db_path.is_file():
             database = Database(self.db_path)
             database.initialize()
+            Documents(database).collect()
             active_snapshot = Documents(database).active_snapshot(self.corpus_id)
             if active_snapshot is not None:
                 self.snapshots.project(Path(active_snapshot))
@@ -143,13 +146,24 @@ class FolderPublisher:
     def publish(self, prepared: PreparedCorpus[IndexedDocument]) -> int:
         """Commit the complete prepared set through the repository unit of work."""
         self.database.initialize()
-        return Documents(self.database).import_documents(
-            list(prepared.documents),
-            if_empty=False,
-            source_root=str(self.source.resolve()),
-            corpus_id=self.corpus_id,
-            snapshot_path=prepared.snapshot,
-        )
+        try:
+            return Documents(self.database).import_documents(
+                list(prepared.documents),
+                if_empty=False,
+                source_root=str(self.source.resolve()),
+                corpus_id=self.corpus_id,
+                snapshot_path=prepared.snapshot,
+            )
+        except Exception:
+            # Publication may fail after staging blobs. Retain the original error if
+            # storage is still unavailable; the next offline import retries collection.
+            try:
+                Documents(self.database).collect()
+            except Exception as error:  # noqa: BLE001 - preserve the publication error
+                structlog.get_logger().warning(
+                    "original_collection_deferred", error=type(error).__name__
+                )
+            raise
 
 
 def merge_manifest(published: dict, overrides: dict) -> dict:
