@@ -1,6 +1,8 @@
 """Translate application failures into the public error envelope."""
 
-from fastapi import FastAPI, Request
+from typing import NoReturn
+
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
@@ -86,3 +88,17 @@ def install_errors(app: FastAPI) -> None:
     async def handle_unexpected_error(request: Request, error: Exception) -> JSONResponse:
         """Avoid sending exception details to the client."""
         return error_response(500, "INTERNAL", "Внутренняя ошибка сервиса.")
+
+
+def reject_unmatched_api(request: Request, routers: tuple[APIRouter, ...]) -> NoReturn:
+    """Preserve method errors when the API fallback would otherwise mask a known path."""
+    allowed: set[str] = set()
+    for route in (route for router in routers for route in router.routes):
+        if getattr(route, "path", "") == "/api/{path:path}":
+            continue
+        pattern = getattr(route, "path_regex", None)
+        if pattern is not None and pattern.fullmatch(request.url.path):
+            allowed.update(getattr(route, "methods", ()) or ())
+    if allowed:
+        raise HTTPException(405, headers={"Allow": ", ".join(sorted(allowed))})
+    raise ApiError(404, "NOT_FOUND", "Ресурс не найден.")

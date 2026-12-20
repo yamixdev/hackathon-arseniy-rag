@@ -7,7 +7,7 @@ from typing import NoReturn
 
 import httpx
 import structlog
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -36,7 +36,7 @@ from app.infrastructure.storage.originals import Originals
 from app.presentation.api.documents import router as documents_router
 from app.presentation.api.evaluations import router as evaluations_router
 from app.presentation.api.routes import router
-from app.presentation.errors import ApiError, install_errors
+from app.presentation.errors import install_errors, reject_unmatched_api
 
 
 def create_app(
@@ -137,9 +137,9 @@ def create_app(
     app = FastAPI(title="Арсенал RAG", version=VERSION, lifespan=lifespan)
     configure()
     app.middleware("http")(observe)
-    app.include_router(router)
-    app.include_router(documents_router)
-    app.include_router(evaluations_router)
+    api_routers = (router, documents_router, evaluations_router)
+    for api_router in api_routers:
+        app.include_router(api_router)
 
     install_errors(app)
 
@@ -150,9 +150,9 @@ def create_app(
         include_in_schema=False,
         response_model=None,
     )
-    def unknown_api(path: str) -> NoReturn:
+    def unknown_api(path: str, request: Request) -> NoReturn:
         """Keep unknown API requests out of the static file mount."""
-        raise ApiError(404, "NOT_FOUND", "Ресурс не найден.")
+        reject_unmatched_api(request, api_routers)
 
     if (settings.web_dist / "index.html").is_file():
         app.mount("/", StaticFiles(directory=settings.web_dist, html=True), name="web")
