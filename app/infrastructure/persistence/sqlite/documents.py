@@ -4,7 +4,7 @@ import json
 import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 
 from app.application.documents import Publication, publish_batch
 from app.application.jobs import Upload
@@ -96,57 +96,9 @@ class Documents:
         """Make a soft-deleted document visible again."""
         return self._change(doc_id, corpus_id, "restore")
 
-    def purge(self, doc_id: str, corpus_id: str = "default") -> bool:
-        """Permanently remove a deleted document and collect unused originals offline."""
-        changed = self._change(doc_id, corpus_id, "purge")
-        self.collect()
-        return changed
-
-    def collect(self) -> None:
-        """Retry offline blob removal only after the last reference is gone."""
-        from app.infrastructure.storage.originals import Originals
-
-        originals = Originals(self.db.path)
-        from app.infrastructure.storage.snapshots import Snapshots
-
-        with self.db.transaction() as db:
-            for path in originals.root.glob("*"):
-                if path.is_file() and len(path.name) == 64:
-                    try:
-                        originals.path(path.name)
-                    except ValueError:
-                        continue
-                    db.execute("INSERT OR IGNORE INTO garbage(digest) VALUES(?)", (path.name,))
-            artifacts = db.execute("SELECT * FROM artifact_garbage").fetchall()
-            for item in artifacts:
-                snapshot = Path(item["snapshot_path"])
-                Snapshots(snapshot.parent.parent).purge_document(
-                    item["doc_id"], item["source_path"]
-                )
-                db.execute(
-                    "DELETE FROM artifact_garbage WHERE corpus_id=? AND doc_id=?",
-                    (item["corpus_id"], item["doc_id"]),
-                )
-            for row in db.execute("SELECT digest FROM garbage").fetchall():
-                digest = row[0]
-                referenced = db.execute(
-                    """SELECT 1
- FROM documents
- WHERE content_hash=?
-                  UNION ALL SELECT 1
- FROM revisions
- WHERE content_hash=? LIMIT 1""",
-                    (digest, digest),
-                ).fetchone()
-                if not referenced:
-                    originals.path(digest).unlink(missing_ok=True)
-                    from app.infrastructure.cache.uploads import UploadedContentCache
-
-                    UploadedContentCache(self.db.path).remove(digest)
-                    for item in artifacts:
-                        snapshot = Path(item["snapshot_path"])
-                        Snapshots(snapshot.parent.parent).purge_cache(digest)
-                db.execute("DELETE FROM garbage WHERE digest=?", (digest,))
+    def purge_record(self, doc_id: str, corpus_id: str = "default") -> bool:
+        """Erase a hidden record and enqueue cleanup; physical erasure is a separate scenario."""
+        return self._change(doc_id, corpus_id, "purge")
 
     def queue_upload(self, upload: Upload) -> None:
         """Record a placeholder and a pending task together."""

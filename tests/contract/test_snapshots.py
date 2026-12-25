@@ -3,6 +3,7 @@
 import pytest
 
 from app.application.errors import InfrastructureError
+from app.bootstrap.maintenance import purge_document
 from app.infrastructure.index_models import IndexedChunk, IndexedDocument
 from app.infrastructure.persistence.sqlite.database import Database
 from app.infrastructure.persistence.sqlite.documents import Documents
@@ -164,7 +165,7 @@ def test_offline_purge_removes_managed_derived_content(publication):
     documents = Documents(database)
     identifier = documents.list_documents(None, None, None, 50, 0)["items"][0]["id"]
     assert documents.delete(identifier)
-    assert documents.purge(identifier)
+    assert purge_document(database, identifier)
     assert (source / "a.xlsx").is_file()
     assert not any("Initial" in p.read_text(encoding="utf-8") for p in work.rglob("*.md"))
     assert not any("Initial" in p.read_text(encoding="utf-8") for p in work.rglob("index.json"))

@@ -6,6 +6,8 @@ from fastapi.testclient import TestClient
 
 from app.application.evaluation import EvaluationQuestion
 from app.bootstrap.config import Settings
+from app.bootstrap.maintenance import purge_document
+from app.infrastructure.persistence.sqlite.database import Database
 from app.main import create_app
 
 
@@ -83,9 +85,9 @@ def test_replay_after_commit_and_shared_original(tmp_path):
         assert conn.execute("select count(*) from revisions").fetchone()[0] == 2
         assert conn.execute("select attempts from jobs where id=?", (first,)).fetchone()[0] == 2
     docs = Documents(db)
-    assert docs.delete(first) and docs.purge(first)
+    assert docs.delete(first) and purge_document(db, first)
     assert blob.read_bytes() == raw
-    assert docs.delete(second) and docs.purge(second)
+    assert docs.delete(second) and purge_document(db, second)
     assert not blob.exists()
 
 
@@ -154,7 +156,7 @@ def test_uploaded_content_is_retained_before_chunking(tmp_path):
     assert content is not None
     assert content.blocks[0].text == "sensor"
     documents = app_store(settings.db_path)
-    assert documents.delete(doc_id) and documents.purge(doc_id)
+    assert documents.delete(doc_id) and purge_document(Database(settings.db_path), doc_id)
     assert UploadedContentCache(settings.db_path).get(digest, ".txt") is None
 
 

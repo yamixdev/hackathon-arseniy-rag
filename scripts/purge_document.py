@@ -3,8 +3,8 @@
 import argparse
 
 from app.bootstrap.config import Settings
+from app.bootstrap.maintenance import purge_document
 from app.infrastructure.persistence.sqlite.database import Database
-from app.infrastructure.persistence.sqlite.documents import Documents
 
 
 def main() -> None:
@@ -16,7 +16,7 @@ def main() -> None:
     args = parser.parse_args()
     db = Database(Settings().db_path)
     db.initialize()
-    if not Documents(db).purge(args.doc_id, args.corpus_id):
+    if not purge_document(db, args.doc_id, args.corpus_id):
         parser.error("No deleted document with this id")
 
 

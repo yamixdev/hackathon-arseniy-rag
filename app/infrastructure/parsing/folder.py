@@ -1,6 +1,7 @@
 """Prepare a complete source directory before importing any documents."""
 
 import json
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
@@ -28,6 +29,7 @@ class FolderSource:
         workdir: Path,
         db_path: Path,
         *,
+        collect: Callable[[], None],
         corpus_id: str = "default",
         visibility: str = "shared",
         manifest_path: Path | None = None,
@@ -35,6 +37,7 @@ class FolderSource:
         force: bool = False,
     ) -> None:
         """Retain the folder, corpus and conversion settings without running parsers."""
+        self.collect = collect
         self.source, self.workdir, self.db_path = source, workdir, db_path
         self.corpus_id, self.visibility = corpus_id, visibility
         self.manifest_path, self.options, self.force = manifest_path, options, force
@@ -94,7 +97,7 @@ class FolderSource:
         if self.db_path.is_file():
             database = Database(self.db_path)
             database.initialize()
-            Documents(database).collect()
+            self.collect()
             active_snapshot = Documents(database).active_snapshot(self.corpus_id)
             if active_snapshot is not None:
                 self.snapshots.project(Path(active_snapshot))
@@ -139,8 +142,11 @@ class FolderSource:
 class FolderPublisher:
     """Bind the prepared files to the same SQL transaction as the corpus."""
 
-    def __init__(self, db_path: Path, corpus_id: str, source: Path) -> None:
+    def __init__(
+        self, db_path: Path, corpus_id: str, source: Path, collect: Callable[[], None]
+    ) -> None:
         """Bind the target database, corpus and diagnostic source directory."""
+        self.collect = collect
         self.database = Database(db_path)
         self.corpus_id = corpus_id
         self.source = source
@@ -160,7 +166,7 @@ class FolderPublisher:
             # Publication may fail after staging blobs. Retain the original error if
             # storage is still unavailable; the next offline import retries collection.
             try:
-                Documents(self.database).collect()
+                self.collect()
             except Exception as error:  # noqa: BLE001 - preserve the publication error
                 structlog.get_logger().warning(
                     "original_collection_deferred", error=type(error).__name__

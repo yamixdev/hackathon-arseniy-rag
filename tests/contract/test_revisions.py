@@ -8,6 +8,7 @@ import pytest
 from app.application.answering import AnswerQuestion
 from app.application.errors import IndexNotReady, InfrastructureError
 from app.application.models import AskCommand
+from app.bootstrap.maintenance import purge_document
 from app.domain.access import SearchScope
 from app.infrastructure.index_models import IndexedChunk, IndexedDocument
 from app.infrastructure.persistence.sqlite.database import Database
@@ -68,12 +69,12 @@ def test_history_scope_rollback_and_purge(tmp_path):
     with pytest.raises(InfrastructureError):
         store.import_documents([record("broken", "2024-02-01")], if_empty=False)
     assert search.search("old", as_of=date(2024, 12, 31))
-    assert not store.purge("manual")
+    assert not purge_document(db, "manual")
     assert store.delete("manual")
     assert not search.search("old", as_of=date(2024, 12, 31))
     assert store.restore("manual")
     assert store.delete("manual")
-    assert store.purge("manual")
+    assert purge_document(db, "manual")
     assert not store.restore("manual")
     assert search.search("parallel", scope=SearchScope("second"))
 
