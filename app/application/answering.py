@@ -108,7 +108,9 @@ class AnswerQuestion:
             self.threshold,
             historical=request.as_of is not None,
         )
-        evidence = build_evidence(question, passages, request.top_k or self.top_k)
+        evidence = build_evidence(
+            question, passages, request.top_k or self.top_k, tokenize=self.tokenize
+        )
         if self.trace:
             self.trace(hits, evidence)
         if self.event:
