@@ -49,8 +49,8 @@ def test_unexpected_failures_do_not_stick(tmp_path, monkeypatch):
 
     with TestClient(app) as client:
         with monkeypatch.context() as m:
-            m.setattr(app.state.documents, "finish_upload", boom)
-            m.setattr(app.state.documents, "rebuild_search", boom)
+            m.setitem(app.state.jobs.handlers, "upload", boom)
+            m.setitem(app.state.jobs.handlers, "reindex", boom)
             upload = client.post("/api/documents", files={"file": ("a.txt", b"hello")}).json()
             wait_for(client, "/api/documents/" + upload["doc_id"], {"error"})
             task = client.post("/api/reindex").json()
@@ -165,3 +165,22 @@ def app_store(path):
     from app.infrastructure.persistence.sqlite.documents import Documents
 
     return Documents(Database(path))
+
+
+def test_reindex_job_restores_the_fts_projection_without_republishing(tmp_path):
+    """The maintenance handler restores search while preserving the document revision."""
+    settings = Settings(db_path=tmp_path / "maintenance.db")
+    with TestClient(create_app(settings)) as client:
+        identifier = client.post(
+            "/api/documents", files={"file": ("one.txt", b"calibration sensor")}
+        ).json()["doc_id"]
+        wait_for(client, "/api/documents/" + identifier, {"indexed"})
+        database = Database(settings.db_path)
+        with database.connect() as conn:
+            conn.execute("INSERT INTO chunks_fts (chunks_fts) VALUES ('delete-all')")
+        assert client.get("/api/search", params={"q": "calibration"}).json()["items"] == []
+        task = client.post("/api/reindex").json()["task_id"]
+        wait_for(client, "/api/reindex/" + task, {"completed"})
+        hits = client.get("/api/search", params={"q": "calibration"}).json()["items"]
+        assert len(hits) == 1 and hits[0]["doc_id"] == identifier
+        assert client.get("/api/documents/" + identifier).json()["chunks"] == 1

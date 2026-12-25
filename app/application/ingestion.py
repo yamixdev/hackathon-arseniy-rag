@@ -1,10 +1,19 @@
 """Strict batch policy shared by folder preparation and publication."""
 
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from time import monotonic
 from typing import Protocol
 
 from app.domain.access import visibility
+
+
+@dataclass(frozen=True)
+class FolderState:
+    """Scoped recovery and access operations supplied to local folder preparation."""
+
+    recover: Callable[[], str | None]
+    restrict: Callable[[list[dict]], None]
 
 
 class Converter(Protocol):

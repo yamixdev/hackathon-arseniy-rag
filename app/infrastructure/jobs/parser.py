@@ -2,28 +2,47 @@
 
 import hashlib
 import sys
+from collections.abc import Callable
 from pathlib import PurePosixPath
+from typing import Protocol
 
 from pydantic import TypeAdapter
 
 from app.application.jobs import Job
 from app.domain.content import ExtractedDocument
-from app.infrastructure.cache.uploads import UploadedContentCache
+from app.infrastructure.index_models import IndexedChunk
 from app.infrastructure.jobs.process import run_bounded
 from app.infrastructure.parsing.uploads import PARSERS, chunk_content
-from app.infrastructure.persistence.sqlite.documents import Documents
 from app.infrastructure.storage.originals import Originals
 
 _output = TypeAdapter(ExtractedDocument)
 
 
+class ExtractionCache(Protocol):
+    """The extraction operations consumed by a worker, independent of cache location."""
+
+    def get(self, digest: str, suffix: str) -> ExtractedDocument | None:
+        """Return compatible parser-neutral content when available."""
+        ...
+
+    def put(self, digest: str, suffix: str, content: ExtractedDocument) -> None:
+        """Retain verified parser-neutral content before chunking."""
+        ...
+
+
 class UploadHandler:
     """Read a verified original and publish its parsed fragments once."""
 
-    def __init__(self, documents: Documents, originals: Originals) -> None:
-        """Bind original storage and the repository that publishes completed uploads."""
-        self.documents = documents
+    def __init__(
+        self,
+        publish: Callable[[str, list[IndexedChunk], int | None, str], None],
+        originals: Originals,
+        cache: ExtractionCache,
+    ) -> None:
+        """Bind publication and extraction storage without observing repository internals."""
+        self.publish = publish
         self.originals = originals
+        self.cache = cache
 
     def __call__(self, job: Job) -> None:
         """Verify the original, execute the registered parser and publish once."""
@@ -32,14 +51,13 @@ class UploadHandler:
         if hashlib.sha256(raw).hexdigest() != digest:
             raise ValueError("Invalid source checksum")
         filename = job.payload["filename"]
-        cache = UploadedContentCache(self.documents.db.path)
         suffix = PurePosixPath(filename).suffix.casefold()
-        content = cache.get(digest, suffix)
+        content = self.cache.get(digest, suffix)
         if content is None:
             content = self.extract(filename, raw)
-            cache.put(digest, suffix, content)
+            self.cache.put(digest, suffix, content)
         chunks, pages = chunk_content(content)
-        self.documents.finish_upload(job.id, chunks, pages, job.payload["corpus_id"])
+        self.publish(job.id, chunks, pages, job.payload["corpus_id"])
 
     def extract(self, filename: str, raw: bytes) -> ExtractedDocument:
         """Execute the registered extraction capability with bounded PDF isolation."""

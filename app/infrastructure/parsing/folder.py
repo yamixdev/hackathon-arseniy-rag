@@ -7,16 +7,13 @@ from pathlib import Path
 
 import structlog
 
-from app.application.ingestion import PreparedCorpus
+from app.application.ingestion import FolderState, PreparedCorpus
 from app.domain.access import parse_visibility
 from app.domain.documents import Period, corpus
 from app.infrastructure.index_models import IndexedDocument
 from app.infrastructure.parsing.converter import ConversionOptions, CorpusConverter
 from app.infrastructure.parsing.index_export import export_documents
 from app.infrastructure.parsing.inventory import build_manifest, write_json
-from app.infrastructure.persistence.sqlite.database import Database
-from app.infrastructure.persistence.sqlite.documents import Documents
-from app.infrastructure.storage.originals import Originals
 from app.infrastructure.storage.snapshots import Snapshots
 
 
@@ -27,9 +24,9 @@ class FolderSource:
         self,
         source: Path,
         workdir: Path,
-        db_path: Path,
+        save_original: Callable[[bytes, str | None], str],
+        state: FolderState,
         *,
-        collect: Callable[[], None],
         corpus_id: str = "default",
         visibility: str = "shared",
         manifest_path: Path | None = None,
@@ -37,8 +34,8 @@ class FolderSource:
         force: bool = False,
     ) -> None:
         """Retain the folder, corpus and conversion settings without running parsers."""
-        self.collect = collect
-        self.source, self.workdir, self.db_path = source, workdir, db_path
+        self.save_original, self.state = save_original, state
+        self.source, self.workdir = source, workdir
         self.corpus_id, self.visibility = corpus_id, visibility
         self.manifest_path, self.options, self.force = manifest_path, options, force
 
@@ -69,13 +66,9 @@ class FolderSource:
             raise FileNotFoundError(self.manifest_path)
         self.manifest = build_manifest(self.source, previous, default_visibility=companies)
         write_json(self.state_manifest, self.manifest)
-        if self.db_path.is_file():
-            existing = Database(self.db_path)
-            existing.initialize()
-            Documents(existing).restrict_access(
-                self.corpus_id,
-                [item for item in self.manifest["documents"] if "default_visibility" not in item],
-            )
+        self.state.restrict(
+            [item for item in self.manifest["documents"] if "default_visibility" not in item]
+        )
         if self.manifest["errors"] or not self.manifest["documents"]:
             raise ValueError(f"Empty or unreadable corpus; inspect {self.state_manifest}")
         for entry in self.manifest["documents"]:
@@ -94,13 +87,9 @@ class FolderSource:
 
     def recover(self) -> None:
         """Restore compatibility views from the last durable publication pointer."""
-        if self.db_path.is_file():
-            database = Database(self.db_path)
-            database.initialize()
-            self.collect()
-            active_snapshot = Documents(database).active_snapshot(self.corpus_id)
-            if active_snapshot is not None:
-                self.snapshots.project(Path(active_snapshot))
+        active_snapshot = self.state.recover()
+        if active_snapshot is not None:
+            self.snapshots.project(Path(active_snapshot))
 
     def convert(self, entry: dict) -> dict:
         """Apply verified blank-page exceptions for this source only."""
@@ -119,9 +108,8 @@ class FolderSource:
             [document.model_dump(mode="json") for document in documents],
         )
         write_json(self.snapshot / "manifest.json", self.manifest)
-        originals = Originals(self.db_path)
         for doc in documents:
-            originals.put((self.source / doc.source_path).read_bytes(), doc.content_hash)
+            self.save_original((self.source / doc.source_path).read_bytes(), doc.content_hash)
         return PreparedCorpus(
             tuple(documents),
             str(self.snapshot),
@@ -143,25 +131,15 @@ class FolderPublisher:
     """Bind the prepared files to the same SQL transaction as the corpus."""
 
     def __init__(
-        self, db_path: Path, corpus_id: str, source: Path, collect: Callable[[], None]
+        self, commit: Callable[[PreparedCorpus[IndexedDocument]], int], collect: Callable[[], None]
     ) -> None:
-        """Bind the target database, corpus and diagnostic source directory."""
-        self.collect = collect
-        self.database = Database(db_path)
-        self.corpus_id = corpus_id
-        self.source = source
+        """Bind publication and offline rollback cleanup without constructing persistence."""
+        self.commit, self.collect = commit, collect
 
     def publish(self, prepared: PreparedCorpus[IndexedDocument]) -> int:
         """Commit the complete prepared set through the repository unit of work."""
-        self.database.initialize()
         try:
-            return Documents(self.database).import_documents(
-                list(prepared.documents),
-                if_empty=False,
-                source_root=str(self.source.resolve()),
-                corpus_id=self.corpus_id,
-                snapshot_path=prepared.snapshot,
-            )
+            return self.commit(prepared)
         except Exception:
             # Publication may fail after staging blobs. Retain the original error if
             # storage is still unavailable; the next offline import retries collection.

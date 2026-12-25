@@ -25,6 +25,7 @@ from app.domain.access import COMPANY_IDS, AccessGrant
 from app.infrastructure.ai.llm import LLMClient
 from app.infrastructure.ai.prompts import SYSTEM_PROMPT
 from app.infrastructure.cache.answers import SQLiteAnswerCache
+from app.infrastructure.cache.uploads import UploadedContentCache
 from app.infrastructure.jobs.parser import UploadHandler
 from app.infrastructure.observability.events import configure, observe
 from app.infrastructure.parsing.uploads import PARSERS
@@ -32,6 +33,7 @@ from app.infrastructure.persistence.sqlite.catalog import Catalog as SQLiteCatal
 from app.infrastructure.persistence.sqlite.database import Database
 from app.infrastructure.persistence.sqlite.documents import Documents
 from app.infrastructure.persistence.sqlite.knowledge import Knowledge, terms
+from app.infrastructure.persistence.sqlite.maintenance import IndexMaintenance
 from app.infrastructure.persistence.sqlite.tasks import RunStorage, SQLiteJobs
 from app.infrastructure.storage.originals import Originals
 from app.presentation.api.documents import router as documents_router
@@ -61,13 +63,16 @@ def create_app(
             app.state.search = Search(app.state.knowledge)
             originals = Originals(database.path)
             documents = app.state.documents
+            maintenance = IndexMaintenance(database)
             app.state.jobs = Jobs(
                 SQLiteJobs(database),
                 documents,
                 originals.put,
                 {
-                    "upload": UploadHandler(documents, originals),
-                    "reindex": lambda job: documents.rebuild_search(),
+                    "upload": UploadHandler(
+                        documents.finish_upload, originals, UploadedContentCache(database.path)
+                    ),
+                    "reindex": lambda job: maintenance.rebuild(),
                 },
                 structlog.get_logger().info,
                 policy=UploadPolicy(frozenset(PARSERS.parsers)),

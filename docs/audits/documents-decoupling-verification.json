@@ -1,0 +1,189 @@
+{
+  "findings": {
+    "D01": "resolved",
+    "D02": "resolved",
+    "D03": "resolved"
+  },
+  "tested_base_commit": "a05a5e90d315889884cdcc2d00e83fa8bc7a458d295efeef64a281f9bf047809",
+  "tested_state": "working tree with app SHA-256 below; final commit must match these hashes",
+  "app_sha256": {
+    "app/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/application/__init__.py": "01fedc22f12a680534e37cb3c0ae5a89deb7af5a30514170ec7b7a193a7a121c",
+    "app/application/answering.py": "4291f934ca673b37caf37c83409646759b36abf303e1989726f80244b8ef943e",
+    "app/application/catalog.py": "bac628c30fb95f62aeae858a11abb4cd3e17854dc890ad8df1df62522b27b808",
+    "app/application/diagnostics.py": "435c36ab9d9fa49dfa6e3cea825a593ccafc0ade6c0b5131f0ed8a916d991b2a",
+    "app/application/documents.py": "199fbef4c0ac610fa82585eb7681fa1afdee1377f8ac1a6896507859d84c0861",
+    "app/application/errors.py": "8026e2ef6b91dfb17ac59e92525141892b40dd1ee4ebaa988ad189b39226d077",
+    "app/application/evaluation.py": "f47c619d7a43805119cd277f15cf664f9c84636d67b1948ca0c5e13070151b0f",
+    "app/application/ingestion.py": "480c53138b9860457e01d0c4149bfa010fbb19dd26466245f5e7e7d1ade06926",
+    "app/application/jobs.py": "727812a620c504b54b8e4ae126c4029b0553c62c06c6414c00258f2165794b55",
+    "app/application/maintenance.py": "d545cbfe89cd0038635340bf25509a9456d4bbf5f29710c876bfc2d3a8474970",
+    "app/application/metrics.py": "f85ae2d4dfdb71f4a6adeb540cbf18d112e0e524b38cba2ee6aa1f2025d17abb",
+    "app/application/models.py": "c02f623f17be1489ab1f775a102ca09c01f4fb04b68de70722ecb2991fccf333",
+    "app/application/ports.py": "5457caf16ad175262855378afc78910ce6a243d1e72a31d14cfda63daafaab66",
+    "app/application/retrieval.py": "0b06988b0f9a0115a81b81995da020f0e0b23de7bbd3b034b3dac1926e10b3a8",
+    "app/application/search.py": "8305f4b4b1032eeb1bab6d9f4e9d9420bbe9be812b4a2f03c09ae5b35fda6d95",
+    "app/application/services.py": "c5bc3b8b3d9c9bb8d5fce8ff4b9c89e526442ca6d1ea1fbee066f08ac6cde94e",
+    "app/application/validation.py": "a1475d61fa04dc76ad90c1ce753ee7682b9e41fbead7a078c23fa5f12feb2068",
+    "app/bootstrap/__init__.py": "10dbf7488cd0f53b6546b835cb87b80a7a01a49685a454a43694c5055f17e4bb",
+    "app/bootstrap/config.py": "322704ecd0f92b90eb772f0df9ae6fd3cd98ff2bfbfeb9a8c758c4dab68060ab",
+    "app/bootstrap/factory.py": "80d3c7bd1f384c090f66be9a4c04efbcd31c37f9ab541e369f3620dc873b5a6c",
+    "app/bootstrap/ingestion.py": "cf1590950835e01f4d625327547684449d09318220d989205f4ae62f499ed0aa",
+    "app/bootstrap/maintenance.py": "2956dfdd580d82ff01e7e2fb3809f5d74bcd0241304d286d65327ce9a4759dd6",
+    "app/domain/__init__.py": "e783765c473d6d8c7d17ee3d7ee87019048e51ad92148e0bc880b53e577de97c",
+    "app/domain/access.py": "1a6d7f34e5743828e99bf5bcd2d0826dc138880b1be294ed9278c37c99fdb8e3",
+    "app/domain/content.py": "b355437522ff2ace9ddc798c527d17ce73d1530905d7b584e053d33fad85dfdf",
+    "app/domain/documents.py": "26ed7f9241e750ad43156261bb8fe47866b5bda28375e0cd9619ae01dce395ec",
+    "app/domain/errors.py": "fc499b1639b2077c12d1e36b396177e7ca7c68bb24a761976e11e527e71ae20d",
+    "app/domain/evidence.py": "d71364dd0fc3f2280c23a5ae01f4ee9ee8267e04d735c1e7794132d791a3d257",
+    "app/domain/jobs.py": "823d9049c422521d93c25f4429d94d64341535f858c69e264e92c22a04abace7",
+    "app/infrastructure/__init__.py": "e9221c4637517a9fa4aeae1896a6752a26feb38e4edb14449bcd7ba0464cdf13",
+    "app/infrastructure/ai/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/infrastructure/ai/llm.py": "762d6a6c61ef0f36da2028232e8f4ad96856feb1baf658efa83f6f92f2f2f6fc",
+    "app/infrastructure/ai/prompts.py": "09b41feb5fac5285cd9d184fc670d338110a3e9cf5a0ac39fd56dda4c2d232c8",
+    "app/infrastructure/cache/__init__.py": "c1cbc939689b0c2757ed44565c30c9a74566e49bea61a9c6ad160696bee40cbe",
+    "app/infrastructure/cache/answers.py": "77cdabe7e4cf6a35858d4c7f433737d683fa0f5e5e6af60a4adae081b1913ab0",
+    "app/infrastructure/cache/parsing.py": "943f32ee445e1006cb6ee4dc17cde8596bd062c85e9aa2d0d55837c52f06741a",
+    "app/infrastructure/cache/uploads.py": "21a4da0a916480d071ed6ec2a3251e9aa10466ac084c1057942e4912477e1edb",
+    "app/infrastructure/index_models.py": "0c174b5dd01b468a635c0c9e8d5fcbc3dda6207fddc0704bd54a459a1f552d1f",
+    "app/infrastructure/jobs/__init__.py": "4c55095addccb20a12aa7959a8c0f3c2386204150f9b9509d05ccedd04bd131f",
+    "app/infrastructure/jobs/parser.py": "87873a94f2b44175f0b5d25fe60e1232bb430cf7e08e0a1b89be48b5685b935c",
+    "app/infrastructure/jobs/process.py": "8cfdc0b15d23c99f318b16f523ab9cf3db99e9fa7f1092a50c21c325f66c1e08",
+    "app/infrastructure/observability/__init__.py": "afe6859bcea1e616298d6125198c3a24c41de21112fd2e4af7e467939bb7eda3",
+    "app/infrastructure/observability/events.py": "4b5fc0c0e181672a682ae483092951e8265f5733e81aa2ab98367b0fffcad3a7",
+    "app/infrastructure/parsing/__init__.py": "1c703ce0bb79098b04f663205f1e263cd854d9be0cf0ea963e9306957149ea78",
+    "app/infrastructure/parsing/completeness.py": "4b54123ea718a5bc319a1437c7dbb188a1d877dab00aeeebe79d634d1f4d157a",
+    "app/infrastructure/parsing/converter.py": "48c163e88ec8d67c6b9c14c6822176af91fb4b88fb7e0fd617dc86b14f4234f1",
+    "app/infrastructure/parsing/folder.py": "c30f73d1665fc47666c8cd640e91ab1dba8532f90bca67159ba37653b15f7675",
+    "app/infrastructure/parsing/index_export.py": "bb5a6b1c400e7e4bba15ffd76b4e97c40a8d66b8e34e034a64d8d287d81671d0",
+    "app/infrastructure/parsing/inventory.py": "3b693ecf5c2fb007f26a2cb5007dfae65e96aefdade8ccbd97ed4ac8904c9ed6",
+    "app/infrastructure/parsing/structure.py": "2a63a1454b80e293ba9d9f5524b03fc8403bb25daa597667e2d4c3e074b43ddc",
+    "app/infrastructure/parsing/uploads.py": "9f5df4ce4764f6c21a8c6500acf08b9706f815dd86d1efeaa2c557f4b4d986a5",
+    "app/infrastructure/persistence/__init__.py": "6030584815eb775a3c8e88569581c850f52589c7e8d36caeab9f757e48354d29",
+    "app/infrastructure/persistence/sqlite/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/infrastructure/persistence/sqlite/catalog.py": "351724e373986ec564f00f1fc4ee7c527436874fbfb2b7f1fcfc8513956b533e",
+    "app/infrastructure/persistence/sqlite/database.py": "93373c3143466cc4d05e35a271a82f09cc0b9fd57fc5e2cb779ecfa1da06a1b1",
+    "app/infrastructure/persistence/sqlite/demo.py": "ff1d1fe6b2a7fa0241636f08895abc4d2f0d37ad5d3aaae0c2504ca8fbb85c2f",
+    "app/infrastructure/persistence/sqlite/documents.py": "7bce89404ed6ceb9b15611a36a802db6ea084be49dc2ed8d84b97bcf2bb94f06",
+    "app/infrastructure/persistence/sqlite/garbage.py": "7e13fffe4b5212c383aafba3b4157e2176cfe5044c75800bf8dddd05a02babbf",
+    "app/infrastructure/persistence/sqlite/knowledge.py": "1ccc32707011d32589296744af351ac25bbaaef7dc57e25fcf302f170b3ffa40",
+    "app/infrastructure/persistence/sqlite/maintenance.py": "74816593de2e255c41a844a244ab2da41e5416aa5b4f71124a029b153bef096b",
+    "app/infrastructure/persistence/sqlite/publication.py": "3d9af623d427d950b14e92e8b7c1994b1cb94f2ef9e9b3c0f5188926ecdcf4ab",
+    "app/infrastructure/persistence/sqlite/revisions.py": "1211486bda0e3f4f815c1cadb4d6b7d5a216ff751fe60beb5193d3ba74c41f06",
+    "app/infrastructure/persistence/sqlite/tasks.py": "1ec9f312102ca2d46fa5fed085198fd507935915d5400e1fe77b8c9a4ef2d9c8",
+    "app/infrastructure/retrieval/__init__.py": "afb0f1c8f7f55810db90e2a0bfd4e701273107dc9837d202df19a7ff4d56837a",
+    "app/infrastructure/retrieval/vocabulary.py": "f254b507342082382fdc22cd5d3939346b43bdf8d92fd83c51f0bfb043f08d72",
+    "app/infrastructure/storage/__init__.py": "6445186827c45ad543731f6bab11c38116db062b58d612cc010249d5a9d200dd",
+    "app/infrastructure/storage/artifacts.py": "ab577ba24001e397cc65dc4414b52da947792c6e20e10f73f243023f6590ee02",
+    "app/infrastructure/storage/originals.py": "700939fa02c117c40a07791d8f377912f38da301d315c1e289ac9e807d9af13c",
+    "app/infrastructure/storage/snapshots.py": "4a27483de4af9f329879adece447cde08b2fd5e33b7cb2700ad85df9aed3c317",
+    "app/main.py": "a5650ded667105c9523cdd1a332059333edbe1c399f5acb799f0725f51b98dad",
+    "app/presentation/__init__.py": "13677c038e0c16c698383eec8560a15486d55c8147afb65efa36f2366ca2e49e",
+    "app/presentation/api/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/presentation/api/documents.py": "d45ff94a6a15b993151bac2746f542ef2f2dda6564b53e87cee9dffddb9e946f",
+    "app/presentation/api/evaluations.py": "675d947c22144c97e9b411ffb5e6c038c1051009369fb1c102179b419e9df0db",
+    "app/presentation/api/routes.py": "370fee0ebec244c5082983f9654de4ed23b05db3cde9cb297da940c514b90c1a",
+    "app/presentation/cli/__init__.py": "d85b061432c0d3837a9cdcdc9036991ae63c9e9b851bf3ab84321a67ff7bf708",
+    "app/presentation/cli/start.py": "a9c06e92a6b4dbacfd312a3073cd21f43af76a2ee56c1cd6524fdabca2c23046",
+    "app/presentation/dependencies.py": "609edf5db9ed48d666e39d76afecc8fc485c3e95febf1013a65b37d08c3e5e9e",
+    "app/presentation/errors.py": "6b1f217043cf6e2101f46646b9ca954993d834b47705b79571cb2cff1793345e",
+    "app/presentation/questions.py": "2b3c3879256206bc88f609f4ce3e52ae3c381cd618c299fcccfbef68bf52efb4",
+    "app/presentation/schemas/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/presentation/schemas/ask.py": "9e2aaae7105a4d70877f30cb5b772da477405852afcfb325bfd05df41aca2e11",
+    "app/presentation/schemas/search.py": "edb79e5ac474198cda9cc59457c7009a0ccec7a17e27f558525a534775cab9aa"
+  },
+  "checks": {
+    "ruff": "passed",
+    "format": "122 files formatted",
+    "ty": "passed",
+    "layers": "passed",
+    "pytest": {
+      "passed": 187,
+      "skipped": 0,
+      "seconds": 64.28,
+      "platform": "Windows",
+      "command": "python -m coverage run -m pytest -q"
+    },
+    "javascript": {
+      "passed": 2
+    },
+    "http_smoke": {
+      "status": "passed",
+      "elapsed_seconds": 3.08,
+      "scope": "isolated temporary demo SQLite; LLM mock; separate HTTP process; 51 exported questions",
+      "server_stopped": true,
+      "temporary_directory_removed": true
+    }
+  },
+  "coverage": {
+    "app": 91.98,
+    "domain": 100.0,
+    "application": 94.37,
+    "infrastructure": 89.52,
+    "presentation": 92.42
+  },
+  "missing_docstrings": [],
+  "functions_over_50_lines": [
+    {
+      "file": "app/application/answering.py",
+      "name": "answer",
+      "lines": 55
+    },
+    {
+      "file": "app/application/retrieval.py",
+      "name": "_complementary_order",
+      "lines": 63
+    },
+    {
+      "file": "app/bootstrap/factory.py",
+      "name": "create_app",
+      "lines": 129
+    },
+    {
+      "file": "app/bootstrap/factory.py",
+      "name": "lifespan",
+      "lines": 91
+    },
+    {
+      "file": "app/infrastructure/parsing/converter.py",
+      "name": "document_blocks",
+      "lines": 53
+    },
+    {
+      "file": "app/infrastructure/parsing/converter.py",
+      "name": "convert",
+      "lines": 86
+    },
+    {
+      "file": "app/infrastructure/parsing/index_export.py",
+      "name": "chunks_from_blocks",
+      "lines": 61
+    },
+    {
+      "file": "app/infrastructure/parsing/index_export.py",
+      "name": "export_document",
+      "lines": 58
+    },
+    {
+      "file": "app/infrastructure/persistence/sqlite/publication.py",
+      "name": "_upsert",
+      "lines": 65
+    }
+  ],
+  "modules_over_400_lines": [],
+  "runtime_limits": [
+    "offline erasure requires stopped API, upload and publication writers",
+    "no fresh Docker, remote CI, Linux WSL, real LLM or user-corpus evaluation run"
+  ],
+  "regression_contracts": [
+    "filesystem I/O runs without SQL write reservation",
+    "original/extracted/parsing-cache faults leave durable retry references",
+    "publication rollback includes first row and snapshot pointer when second row fails",
+    "upload queue insertion rollback leaves neither indexing document nor job",
+    "upload publication failure keeps indexing state and repeat success is idempotent",
+    "independent cache and publisher work without repository db attribute",
+    "folder preparation accepts injected state without SQLite",
+    "cleanup outage preserves publication exception",
+    "HTTP reindex restores intentionally cleared FTS projection"
+  ]
+}
