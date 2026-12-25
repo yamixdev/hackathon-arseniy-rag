@@ -1,0 +1,94 @@
+{
+  "dataset_version": "1.0",
+  "scope": "Только текущие пять PDF, без внешних знаний и восстановления отсутствующих страниц.",
+  "page_numbering": "physical_1_based",
+  "documents": {
+    "katana": {
+      "source_path": "docs_source/МИЭЛТА KATANA.pdf",
+      "doc_id": "kb-0aec38bb31879af72c5d",
+      "sha256": "1f955df7f2f161ba5b8209897f05bd8937f2c09e7253f9a44d797790bb601834",
+      "page_count": 2,
+      "printed_pages": {
+        "1": 3,
+        "2": 4
+      },
+      "blank_pages": []
+    },
+    "zond": {
+      "source_path": "docs_source/МИЭЛТА ZOND.pdf",
+      "doc_id": "kb-e301e4bc8f3d9101ba32",
+      "sha256": "96da43f337f25d84acc080e344784db0d2727c43073561f35f065fe6384bb900",
+      "page_count": 2,
+      "printed_pages": {
+        "1": 3,
+        "2": 4
+      },
+      "blank_pages": []
+    },
+    "escort": {
+      "source_path": "docs_source/Эскорт TD-BLE.pdf",
+      "doc_id": "kb-7e1eedae7886e8c268c0",
+      "sha256": "6b41881dab6d74bafaea34e22a2f52b275b9e9a62b407c0c0badeb3c73960483",
+      "page_count": 5,
+      "printed_pages": {
+        "1": null,
+        "2": null,
+        "3": 3,
+        "4": 4,
+        "5": 5
+      },
+      "blank_pages": [
+        2
+      ]
+    },
+    "ksz": {
+      "source_path": "docs_source/Порядок проведения КСЗ с примером.pdf",
+      "doc_id": "kb-ce5a078b63bb39322195",
+      "sha256": "0bf48f093b0c5b3e1dbe5d07c28ec74052952240b289ee9c0246a8c771ca0e1d",
+      "page_count": 1,
+      "printed_pages": {
+        "1": null
+      },
+      "blank_pages": []
+    },
+    "protocol": {
+      "source_path": "docs_source/Протокол EGTS (Wialon IPS, Combine) - описание.pdf",
+      "doc_id": "kb-32da42dd6bcc33284b39",
+      "sha256": "5c698655d4f4a8c575ced7c51c789fc2207cc6cf26ebd3416a03610893ba3fd1",
+      "page_count": 30,
+      "printed_pages": {
+        "1": null,
+        "2": 2,
+        "3": 3,
+        "4": 4,
+        "5": 5,
+        "6": 6,
+        "7": 7,
+        "8": 8,
+        "9": 9,
+        "10": 10,
+        "11": 11,
+        "12": 12,
+        "13": 13,
+        "14": 14,
+        "15": 15,
+        "16": 16,
+        "17": 17,
+        "18": 18,
+        "19": 19,
+        "20": 20,
+        "21": 21,
+        "22": 22,
+        "23": 23,
+        "24": 24,
+        "25": 25,
+        "26": 26,
+        "27": 27,
+        "28": 28,
+        "29": 29,
+        "30": 30
+      },
+      "blank_pages": []
+    }
+  }
+}

@@ -34,6 +34,12 @@ docker compose up --build
 Для пробы возьмите [вопросы по корпусу](examples/corpus-questions.jsonl).
 Для конкурсного прогона используйте файл организаторов.
 
+[Размеченный набор из 40 вопросов](examples/evaluation/corpus-v1/README.md)
+содержит ожидаемые ответы, обязательные факты, точные страницы и цитаты из пяти
+текущих PDF. Для прогона загружайте только
+[`questions.jsonl`](examples/evaluation/corpus-v1/questions.jsonl), затем
+сверяйте результат с [эталонами](examples/evaluation/corpus-v1/reference.md).
+
 ## DeepSeek или свой сервер модели
 
 Если используете API организаторов, возьмите [`.env.example`](.env.example)
