@@ -1,0 +1,49 @@
+{
+  "context_top_k_1": [],
+  "context_top_k_2": [
+    {
+      "chunk_id": 1,
+      "page": 2
+    },
+    {
+      "chunk_id": 2,
+      "page": 1
+    }
+  ],
+  "historical_miss": {
+    "historical_chunks": 1,
+    "current_chunks": 0,
+    "date": "2020-06-01",
+    "actual_error": "IndexNotReady"
+  },
+  "different_table_geometry": {
+    "horizontal_ranges": [
+      [
+        10,
+        200
+      ],
+      [
+        350,
+        590
+      ]
+    ],
+    "unexpected_context_refs": [
+      "#/tables/0"
+    ]
+  },
+  "http_top_k": {
+    "1": {
+      "http": 200,
+      "status": "no_answer",
+      "pages": []
+    },
+    "2": {
+      "http": 200,
+      "status": "ok",
+      "pages": [
+        2,
+        1
+      ]
+    }
+  }
+}
