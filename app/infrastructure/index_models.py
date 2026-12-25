@@ -14,6 +14,7 @@ class IndexedChunk(BaseModel):
     """Text and coordinates supplied by an ingestion adapter."""
 
     locator: str | None = None
+    context_refs: list[str] = Field(default_factory=list)
     text: str = Field(min_length=1, max_length=25_000)
     section: str | None = Field(default=None, max_length=500)
     page: int | None = Field(default=None, ge=1)

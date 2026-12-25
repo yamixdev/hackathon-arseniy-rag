@@ -7,6 +7,11 @@ from pathlib import Path
 from app.infrastructure.index_models import IndexedChunk, IndexedDocument
 from app.infrastructure.parsing.converter import ARTIFACTS
 from app.infrastructure.parsing.inventory import artifact_id, file_hash
+from app.infrastructure.parsing.structure import (
+    contextual_blocks,
+    pdf_heading_levels,
+    pdf_table_context,
+)
 
 
 def split_text(text: str, size: int, overlap: int) -> list[str]:
@@ -70,13 +75,18 @@ def split_table(text: str, size: int) -> list[str]:
 
 
 def chunks_from_blocks(
-    blocks: list[dict], size: int = 1800, overlap: int = 200
+    blocks: list[dict],
+    size: int = 1800,
+    overlap: int = 200,
+    *,
+    heading_levels: dict[str, int] | None = None,
 ) -> list[IndexedChunk]:
     """Group text by page and section, preserving tables as row-based fragments."""
     split_text("", size, overlap)
     chunks = []
     pending = []
     refs: list[tuple[int, int, str]] = []
+    contexts: set[str] = set()
     location = (None, None)
 
     def flush() -> None:
@@ -94,22 +104,31 @@ def chunks_from_blocks(
                     page=location[0],
                     section=location[1],
                     locator=",".join(locations) or None,
+                    context_refs=sorted(contexts),
                 )
             )
         pending.clear()
         refs.clear()
+        contexts.clear()
 
-    for block in blocks:
+    for block in contextual_blocks(blocks, heading_levels):
         key = (block["page"], block["section"])
         if key != location or block["kind"] == "table":
             flush()
             location = key
         if block["kind"] == "table":
             chunks.extend(
-                IndexedChunk(text=text, page=key[0], section=key[1], locator=block.get("ref"))
+                IndexedChunk(
+                    text=text,
+                    page=key[0],
+                    section=key[1],
+                    locator=block.get("ref"),
+                    context_refs=block.get("context_refs", []),
+                )
                 for text in split_table(block["text"], size)
             )
         else:
+            contexts.update(block.get("context_refs", []))
             if block.get("ref"):
                 start = sum(len(text) for text in pending) + 2 * len(pending)
                 refs.append((start, start + len(block["text"]), block["ref"]))
@@ -237,6 +256,15 @@ def export_document(
         blocks = spreadsheet_blocks(source)
     else:
         _locations(blocks, directory, metadata)
+    heading_levels = (
+        pdf_heading_levels(blocks, source, directory / "document.docling.json")
+        if entry["format"] == "pdf"
+        else None
+    )
+    if entry["format"] == "pdf":
+        blocks = pdf_table_context(
+            contextual_blocks(blocks, heading_levels), directory / "document.docling.json"
+        )
     return IndexedDocument(
         id=identity,
         owner=entry.get("owner"),
@@ -251,5 +279,5 @@ def export_document(
         ocr_used=metadata["ocr_used"],
         doc_date=entry.get("doc_date"),
         counterparty=entry.get("counterparty"),
-        chunks=chunks_from_blocks(blocks, size, overlap),
+        chunks=chunks_from_blocks(blocks, size, overlap, heading_levels=heading_levels),
     )

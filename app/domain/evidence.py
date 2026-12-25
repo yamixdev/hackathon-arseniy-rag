@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-VERSION = re.compile(r"(?<![\d.])\d+(?:\.\d+)+(?!\d|\.\d)")
+VERSION = re.compile(r"(?:(?<![\d.])|(?<=[vV]\.))\d+(?:\.\d+)+(?!\d|\.\d)")
 
 
 def matches_version(question: str, text: str) -> bool:
@@ -53,6 +53,7 @@ class Fragment:
     owner: str | None = None
     revision: str = ""
     locator: str | None = None
+    context: tuple["Fragment", ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

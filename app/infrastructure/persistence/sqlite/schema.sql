@@ -61,6 +61,13 @@ CREATE TABLE IF NOT EXISTS chunks (
 );
 CREATE INDEX IF NOT EXISTS idx_chunks_doc ON chunks(doc_id);
 
+CREATE TABLE IF NOT EXISTS chunk_context (
+    chunk_id INTEGER NOT NULL REFERENCES chunks(id) ON DELETE CASCADE,
+    context_id INTEGER NOT NULL REFERENCES chunks(id) ON DELETE CASCADE,
+    PRIMARY KEY (chunk_id, context_id),
+    CHECK (chunk_id <> context_id)
+);
+
 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
     tokens, section_tokens, content='chunks', content_rowid='id', tokenize='unicode61'
 );

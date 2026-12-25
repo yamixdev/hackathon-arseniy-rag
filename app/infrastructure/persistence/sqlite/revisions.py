@@ -1,6 +1,7 @@
 """Versioned publication primitives. Caller owns the transaction."""
 
 import hashlib
+import re
 import sqlite3
 from datetime import date
 
@@ -44,9 +45,10 @@ def publish(db: sqlite3.Connection, doc_id: str, doc: IndexedDocument) -> None:
 def _insert_chunks(
     db: sqlite3.Connection, doc_id: str, revision: int, chunks: list[IndexedChunk]
 ) -> None:
+    identifiers = []
     for position, chunk in enumerate(chunks):
         body_terms = terms(chunk.text)
-        db.execute(
+        cursor = db.execute(
             """INSERT INTO chunks (doc_id,
  revision,locator,ord,
  page,
@@ -77,4 +79,15 @@ def _insert_chunks(
                 " ".join(terms(chunk.section or "")),
                 len(body_terms),
             ),
+        )
+        identifiers.append(cursor.lastrowid)
+    references = {}
+    for identity, chunk in zip(identifiers, chunks, strict=True):
+        for reference in re.findall(r"#/(?:texts|tables)/\d+", chunk.locator or ""):
+            references.setdefault(reference, identity)
+    for identity, chunk in zip(identifiers, chunks, strict=True):
+        targets = {references[ref] for ref in chunk.context_refs if ref in references}
+        db.executemany(
+            "INSERT OR IGNORE INTO chunk_context(chunk_id,context_id) VALUES(?,?)",
+            [(identity, target) for target in targets if target != identity],
         )

@@ -3,6 +3,7 @@
 import json
 import re
 import sqlite3
+from dataclasses import replace
 from datetime import date
 
 import snowballstemmer
@@ -11,6 +12,7 @@ from app.application.ports import IndexStats
 from app.domain.access import COMPANIES, COMPANY_IDS, SearchScope
 from app.domain.evidence import Fragment
 from app.infrastructure.persistence.sqlite.database import Database
+from app.infrastructure.retrieval.vocabulary import alternatives, canonical
 
 WORDS = re.compile(r"[a-zа-я0-9]+")
 STOP_WORDS = frozenset(
@@ -103,7 +105,9 @@ def terms(text: str) -> list[str]:
     """Remove stop words and stem Russian terms."""
     significant = (word for word in words(text) if word not in STOP_WORDS)
     stemmer = snowballstemmer.stemmer("russian")
-    return [stemmer.stemWord(word) if "а" <= word[0] <= "я" else word for word in significant]
+    return [
+        canonical(stemmer.stemWord(word)) if "а" <= word[0] <= "я" else word for word in significant
+    ]
 
 
 COMPANY_SQL = ", ".join(f"'{company}'" for company in (*sorted(COMPANY_IDS), "shared"))
@@ -208,13 +212,50 @@ class Knowledge:
                     "corpus": scope.corpus_id,
                     "permissions": json.dumps(sorted(permissions)),
                     "day": (as_of or date.today()).isoformat(),
-                    "expression": " OR ".join(f'"{term}"' for term in sorted(query_terms)),
+                    "expression": " OR ".join(
+                        f'"{term}"' for term in sorted(alternatives(query_terms))
+                    ),
                     "company": company,
                     # Bound duplicate-heavy scans without fetching the entire result set.
                     "limit": max(50, 10 * k),
                 },
             )
-            return self._distinct_hits(rows, k, company, permissions, query_terms)
+            hits = self._distinct_hits(rows, k, company, permissions, query_terms)
+            return self._with_context(db, hits)
+
+    @staticmethod
+    def _with_context(db: sqlite3.Connection, hits: list[Fragment]) -> list[Fragment]:
+        """Expand only links within the already authorized document and exact revision."""
+        if (
+            not hits
+            or not db.execute("SELECT 1 FROM sqlite_master WHERE name='chunk_context'").fetchone()
+        ):
+            return hits
+        identities = [hit.chunk_id for hit in hits]
+        placeholders = ",".join("?" for _ in identities)
+        rows = db.execute(
+            f"""SELECT l.chunk_id,c.id,c.page,c.section,c.text,c.locator
+            FROM chunk_context l JOIN chunks c ON c.id=l.context_id
+            JOIN chunks owner ON owner.id=l.chunk_id
+            WHERE l.chunk_id IN ({placeholders}) AND c.doc_id=owner.doc_id
+              AND c.revision=owner.revision ORDER BY l.chunk_id,c.ord""",
+            identities,
+        )
+        contexts: dict[int, list[Fragment]] = {}
+        owners = {hit.chunk_id: hit for hit in hits}
+        for row in rows:
+            contexts.setdefault(row["chunk_id"], []).append(
+                replace(
+                    owners[row["chunk_id"]],
+                    chunk_id=row["id"],
+                    page=row["page"],
+                    section=row["section"],
+                    text=row["text"],
+                    locator=row["locator"],
+                    context=(),
+                )
+            )
+        return [replace(hit, context=tuple(contexts.get(hit.chunk_id, []))) for hit in hits]
 
     @staticmethod
     def _distinct_hits(
@@ -234,7 +275,7 @@ class Knowledge:
             seen.add(content_key)
             visibility = json.loads(row["visibility"])
             matched = query_terms.intersection(
-                set((row["tokens"] + " " + row["section_tokens"]).split())
+                {canonical(term) for term in (row["tokens"] + " " + row["section_tokens"]).split()}
                 | set(terms(row["title"]))
             )
             fragments.append(
