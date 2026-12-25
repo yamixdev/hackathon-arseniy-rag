@@ -84,3 +84,31 @@ def test_evidence_matches_exact_local_pdf_revision(document):
                     source["page"],
                     span,
                 )
+
+
+def test_paraphrases_remain_frozen_and_separate_from_gold_input():
+    dataset = ROOT / "examples" / "evaluation" / "paraphrases-v1"
+    freeze = json.loads((dataset / "freeze.json").read_text(encoding="utf-8"))
+    gold = [
+        json.loads(line)
+        for line in (dataset / "gold.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    questions = [
+        json.loads(line)
+        for line in (dataset / "questions.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    for filename, key in [("gold.jsonl", "gold_sha256"), ("questions.jsonl", "questions_sha256")]:
+        assert (
+            hashlib.sha256((dataset / filename).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+            == freeze[key]
+        )
+    assert len(gold) == len(questions) == 24
+    assert len({row["id"] for row in gold}) == 24
+    assert sum(row["expected_status"] == "ok" for row in gold) == 20
+    assert questions == [{"id": row["id"], "question": row["question"]} for row in gold]
+    parents = {row["id"]: row for row in GOLD}
+    for row in gold:
+        parent = parents[row["parent_id"]]
+        assert row["question"] != parent["question"]
+        assert row["sources"] == parent["sources"]
+        assert row["required_facts"] == parent["required_facts"]
