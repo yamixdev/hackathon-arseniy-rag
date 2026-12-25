@@ -40,6 +40,9 @@ docker compose up --build
 [`questions.jsonl`](examples/evaluation/corpus-v1/questions.jsonl), затем
 сверяйте результат с [эталонами](examples/evaluation/corpus-v1/reference.md).
 
+[Отчет о двух прогонах текущей LLM](docs/evaluation/corpus-v1/REPORT.md)
+содержит исходную оценку, исправления, повторные результаты и оставшиеся ошибки.
+
 ## DeepSeek или свой сервер модели
 
 Если используете API организаторов, возьмите [`.env.example`](.env.example)

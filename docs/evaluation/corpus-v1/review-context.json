@@ -1,0 +1,15 @@
+{
+  "assessment": "Ручная смысловая проверка ассистентом по PDF, gold и полным трассам; независимый человек не привлекался.",
+  "gold_sha256": "df8898003da9f2921f4a4021607db82ad2e1f06c540d5b1aa5cceeddd12ed80d",
+  "catalog_sha256": "0197c5f0e7517046f02df12c578d251b38396477ff91176f342f86fb3cf681d5",
+  "reviews_sha256": "3c667c59d9f4760d2697fcf659af2a7067fe31bc8aa24012d149a69ecea1827c",
+  "runs_sha256": {
+    "baseline": "2fbeee59fd05a08a3610cbb7457831ada944ec548f4010e77c36f47f93dbbdda",
+    "after": "1b5b360564b225d291db8ba8c16d3821c3866e876535964f8a95be50d153ac71"
+  },
+  "local_trace_sha256": {
+    "baseline": "9df3ac763a410bbdc69875ca38fdce58a21065fab379e0f2c017dd50a97bdf5f",
+    "after": "544990b76cb70cf6f92a3ae7f578c9f0d1988dd0f18c6ee756c5d07f11c5cd66"
+  },
+  "hash_normalization": "utf8_lf"
+}

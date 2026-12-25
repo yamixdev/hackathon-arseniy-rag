@@ -1,0 +1,83 @@
+{
+  "catalog_sha256": "004917d35f8c4c7bf7be4f549cb5e50e64f64117e49872f4aead595fa7e95c03",
+  "index_sha256": "464fe13ec68f4929a135ba7c286bc31378d153ddf3d8f1a7446d6f5d52aa0f9d",
+  "stats": {
+    "documents": 5,
+    "chunks": 218,
+    "stored_chunks": 218,
+    "indexed_at": "2026-12-25T08:53:53Z"
+  },
+  "documents": [
+    {
+      "doc_id": "kb-0aec38bb31879af72c5d",
+      "sha256": "1f955df7f2f161ba5b8209897f05bd8937f2c09e7253f9a44d797790bb601834",
+      "pages": 2,
+      "chunks": 7,
+      "ocr_used": true,
+      "source_path": "МИЭЛТА KATANA.pdf"
+    },
+    {
+      "doc_id": "kb-e301e4bc8f3d9101ba32",
+      "sha256": "96da43f337f25d84acc080e344784db0d2727c43073561f35f065fe6384bb900",
+      "pages": 2,
+      "chunks": 7,
+      "ocr_used": true,
+      "source_path": "МИЭЛТА ZOND.pdf"
+    },
+    {
+      "doc_id": "kb-ce5a078b63bb39322195",
+      "sha256": "0bf48f093b0c5b3e1dbe5d07c28ec74052952240b289ee9c0246a8c771ca0e1d",
+      "pages": 1,
+      "chunks": 2,
+      "ocr_used": false,
+      "source_path": "Порядок проведения КСЗ с примером.pdf"
+    },
+    {
+      "doc_id": "kb-32da42dd6bcc33284b39",
+      "sha256": "5c698655d4f4a8c575ced7c51c789fc2207cc6cf26ebd3416a03610893ba3fd1",
+      "pages": 30,
+      "chunks": 187,
+      "ocr_used": true,
+      "source_path": "Протокол EGTS (Wialon IPS, Combine) - описание.pdf"
+    },
+    {
+      "doc_id": "kb-7e1eedae7886e8c268c0",
+      "sha256": "6b41881dab6d74bafaea34e22a2f52b275b9e9a62b407c0c0badeb3c73960483",
+      "pages": 5,
+      "chunks": 15,
+      "ocr_used": true,
+      "source_path": "Эскорт TD-BLE.pdf"
+    }
+  ],
+  "conversion_artifacts_verified": true,
+  "database": "data/evaluation/corpus-v1/corpus.db",
+  "after_index_sha256": "7cc49ad1cffc47a46d56b28b1882a77af334ad1d40430e5d1fb118462971eea6",
+  "after_documents": [
+    {
+      "doc_id": "kb-0aec38bb31879af72c5d",
+      "sha256": "1f955df7f2f161ba5b8209897f05bd8937f2c09e7253f9a44d797790bb601834",
+      "chunks": 5
+    },
+    {
+      "doc_id": "kb-e301e4bc8f3d9101ba32",
+      "sha256": "96da43f337f25d84acc080e344784db0d2727c43073561f35f065fe6384bb900",
+      "chunks": 5
+    },
+    {
+      "doc_id": "kb-ce5a078b63bb39322195",
+      "sha256": "0bf48f093b0c5b3e1dbe5d07c28ec74052952240b289ee9c0246a8c771ca0e1d",
+      "chunks": 2
+    },
+    {
+      "doc_id": "kb-32da42dd6bcc33284b39",
+      "sha256": "5c698655d4f4a8c575ced7c51c789fc2207cc6cf26ebd3416a03610893ba3fd1",
+      "chunks": 165
+    },
+    {
+      "doc_id": "kb-7e1eedae7886e8c268c0",
+      "sha256": "6b41881dab6d74bafaea34e22a2f52b275b9e9a62b407c0c0badeb3c73960483",
+      "chunks": 13
+    }
+  ],
+  "source_pdf_hashes_match_gold_catalog": true
+}

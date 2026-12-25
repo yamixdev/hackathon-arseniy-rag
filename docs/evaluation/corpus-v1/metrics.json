@@ -1,0 +1,86 @@
+{
+  "after": {
+    "questions": 40,
+    "answerable": 36,
+    "unanswerable": 4,
+    "full_correct": 32,
+    "full_correct_answerable": 28,
+    "false_refusals": 4,
+    "correct_abstentions": 4,
+    "supported_facts": 59,
+    "required_facts": 71,
+    "citation_sources": 44,
+    "invalid_citation_sources": 2,
+    "generation_errors": 0,
+    "llm_calls": 35,
+    "total_pipeline_seconds": 31.445,
+    "median_pipeline_ms": 801.44,
+    "p95_pipeline_ms": 1229.13,
+    "candidates_at_8": {
+      "any_question_hit": 35,
+      "all_question_locations_hit": 34,
+      "matched_locations": 38,
+      "expected_locations": 43
+    },
+    "candidates_at_50": {
+      "any_question_hit": 36,
+      "all_question_locations_hit": 36,
+      "matched_locations": 43,
+      "expected_locations": 43
+    },
+    "evidence": {
+      "any_question_hit": 32,
+      "all_question_locations_hit": 31,
+      "matched_locations": 38,
+      "expected_locations": 43
+    },
+    "citations": {
+      "any_question_hit": 32,
+      "all_question_locations_hit": 30,
+      "matched_locations": 36,
+      "expected_locations": 43
+    }
+  },
+  "baseline": {
+    "questions": 40,
+    "answerable": 36,
+    "unanswerable": 4,
+    "full_correct": 25,
+    "full_correct_answerable": 21,
+    "false_refusals": 12,
+    "correct_abstentions": 4,
+    "supported_facts": 44,
+    "required_facts": 71,
+    "citation_sources": 29,
+    "invalid_citation_sources": 1,
+    "generation_errors": 0,
+    "llm_calls": 30,
+    "total_pipeline_seconds": 24.739,
+    "median_pipeline_ms": 704.72,
+    "p95_pipeline_ms": 1043.93,
+    "candidates_at_8": {
+      "any_question_hit": 36,
+      "all_question_locations_hit": 35,
+      "matched_locations": 40,
+      "expected_locations": 43
+    },
+    "candidates_at_50": {
+      "any_question_hit": 36,
+      "all_question_locations_hit": 36,
+      "matched_locations": 43,
+      "expected_locations": 43
+    },
+    "evidence": {
+      "any_question_hit": 25,
+      "all_question_locations_hit": 24,
+      "matched_locations": 26,
+      "expected_locations": 43
+    },
+    "citations": {
+      "any_question_hit": 24,
+      "all_question_locations_hit": 24,
+      "matched_locations": 25,
+      "expected_locations": 43
+    }
+  }
+}
