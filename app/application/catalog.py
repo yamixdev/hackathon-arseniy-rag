@@ -47,6 +47,7 @@ class Catalog:
     """Apply document operations through the smallest required repository contracts."""
 
     def __init__(self, reader: CatalogReader, lifecycle: DocumentLifecycle) -> None:
+        """Bind separate catalogue queries and document lifecycle operations."""
         self.reader = reader
         self.lifecycle = lifecycle
 

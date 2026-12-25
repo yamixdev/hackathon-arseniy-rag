@@ -15,6 +15,7 @@ class SQLiteAnswerCache:
     """Store only validated answers for a day."""
 
     def __init__(self, db: Database) -> None:
+        """Bind the SQLite store used for optional validated answer caching."""
         self.db = db
 
     def get(self, key: str) -> Answer | None:

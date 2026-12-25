@@ -99,6 +99,7 @@ class Jobs:
         event: Callable[..., None],
         policy: UploadPolicy = DEFAULT_UPLOAD_POLICY,
     ) -> None:
+        """Bind durable job inputs, handlers and process-local ownership tracking."""
         self.policy = policy
         self.store = store
         self.documents = documents
@@ -190,6 +191,7 @@ class Jobs:
                 self._active.discard(task_id)
 
     def _run(self, task_id: str) -> None:
+        """Claim one durable job and reconcile its outcome after bounded execution."""
         job = self.store.claim(task_id)
         if not job:
             return

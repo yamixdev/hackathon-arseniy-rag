@@ -30,6 +30,7 @@ DOCUMENT_FIELDS = """d.logical_id AS id,d.corpus_id,d.owner,d.title,
 
 
 def _public_document(row: sqlite3.Row) -> dict:
+    """Decode stored visibility and OCR metadata for the public catalogue projection."""
     item = dict(row)
     item["visibility"] = json.loads(item["visibility"])
     item["ocr_used"] = bool(item["ocr_used"])
@@ -40,6 +41,7 @@ class Catalog:
     """Read catalog metadata without starting a write transaction."""
 
     def __init__(self, database: Database) -> None:
+        """Bind the read-side database without opening a persistent connection."""
         self.db = database
 
     def list_documents(

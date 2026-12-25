@@ -44,6 +44,7 @@ class QuestionRow(BaseModel):
 
 
 def _xlsx_rows(raw: bytes) -> Iterator[tuple[int, dict]]:
+    """Yield identifiers and questions from the first worksheet without grading fields."""
     with ZipFile(BytesIO(raw)) as archive:
         if sum(item.file_size for item in archive.infolist()) > MAX_XLSX_CONTENT:
             raise ValueError("XLSX content limit exceeded")

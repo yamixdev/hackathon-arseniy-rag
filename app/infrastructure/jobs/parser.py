@@ -21,6 +21,7 @@ class UploadHandler:
     """Read a verified original and publish its parsed fragments once."""
 
     def __init__(self, documents: Documents, originals: Originals) -> None:
+        """Bind original storage and the repository that publishes completed uploads."""
         self.documents = documents
         self.originals = originals
 

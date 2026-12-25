@@ -20,6 +20,7 @@ class Diagnostics:
     """Distinguish process availability, effective corpus contents and generation mode."""
 
     def __init__(self, index: Retriever, model: Callable[[], ModelStatus], version: str) -> None:
+        """Bind corpus readiness and provider status without transport dependencies."""
         self.index = index
         self.model = model
         self.version = version

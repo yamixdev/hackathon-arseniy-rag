@@ -105,6 +105,7 @@ class Evaluations:
     def __init__(
         self, answer_service: Answerer, store: RunStore, event: Callable[..., None] | None = None
     ) -> None:
+        """Restore retained runs and reserve the slot of any unfinished evaluation."""
         self.event = event
         self.answers = answer_service
         self._lock = Lock()
@@ -120,6 +121,7 @@ class Evaluations:
             await self.run(run_id)
 
     def _find(self, run_id: str) -> EvaluationRun:
+        """Read a retained run or raise the stable missing-run application error."""
         run = self._runs.get(run_id)
         if run is None:
             raise RunNotFound("Прогон не найден.")
@@ -220,6 +222,7 @@ class Evaluations:
         return True
 
     async def _answer(self, question: EvaluationQuestion, run: EvaluationRun) -> EvaluationRow:
+        """Convert one answer or failure into an ordered evaluation result row."""
         started = perf_counter()
         text, sources, error_code = "", [], ""
         try:

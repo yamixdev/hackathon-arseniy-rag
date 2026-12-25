@@ -17,6 +17,7 @@ class SQLiteJobs:
     """Claim and finalize durable work for a single executor."""
 
     def __init__(self, db: Database) -> None:
+        """Bind durable queue operations to the shared SQLite database."""
         self.db = db
 
     def schedule(self, task_id: str) -> None:
@@ -134,6 +135,7 @@ class RunStorage:
     """Keep the latest evaluation checkpoints in insertion order."""
 
     def __init__(self, db: Database) -> None:
+        """Bind retained evaluation checkpoints to the SQLite database."""
         self.db = db
 
     def load(self) -> list[EvaluationRun]:

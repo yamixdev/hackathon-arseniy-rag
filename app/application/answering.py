@@ -61,6 +61,7 @@ class AnswerQuestion:
         namespace: str = "",
         require_model: bool = False,
     ) -> None:
+        """Bind replaceable answer adapters and the shared evidence selection policy."""
         self.trace = trace
         self.event = event
         self.search = retriever
@@ -97,7 +98,12 @@ class AnswerQuestion:
         hits = await asyncio.to_thread(
             self.search.search, query, company, 50, scope=scope, as_of=request.as_of
         )
-        if not hits and not (await asyncio.to_thread(self.search.stats, scope.corpus_id))["chunks"]:
+        if (
+            not hits
+            and not (
+                await asyncio.to_thread(self.search.stats, scope.corpus_id, as_of=request.as_of)
+            )["chunks"]
+        ):
             raise IndexNotReady("Загрузите индекс базы знаний или запустите демо.")
         years = set(re.findall(r"\b(?:19|20)[0-9]{2}\b", question))
         passages = eligible_passages(
@@ -202,6 +208,7 @@ class AnswerQuestion:
     def _cache_key(
         self, request: AskCommand, company: str | None, history: list[str], evidence: EvidenceSet
     ) -> str:
+        """Include exact question case, access scope, model namespace and selected evidence."""
         question = " ".join(request.question.split())
         identity = (
             self.namespace,
@@ -218,6 +225,7 @@ class AnswerQuestion:
 
     @staticmethod
     def _clarify(choices: set[str] | None = None) -> Answer:
+        """Request a subject or company without returning unsupported source references."""
         if choices:
             options = [Option(id=key, label=name) for key, name, _ in COMPANIES if key in choices]
             question = "О какой компании нужно уточнить сведения?"
@@ -232,6 +240,7 @@ class AnswerQuestion:
         )
 
     def _relevant_history(self, request: AskCommand, question: str) -> list[str]:
+        """Use only the last substantial user question when resolving a follow-up."""
         if not FOLLOW_UP.search(question.casefold().replace("ё", "е")):
             return []
         # Assistant messages may contain unsupported facts, even if the client supplied them.

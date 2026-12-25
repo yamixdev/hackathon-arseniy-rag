@@ -55,6 +55,7 @@ def text_chunks(text: str, page: int | None = None) -> list[IndexedChunk]:
 
 
 def _pdf(raw: bytes) -> ExtractedDocument:
+    """Extract bounded text-bearing PDF pages and reject unreadable nonblank pages."""
     reader = PdfReader(BytesIO(raw))
     pages = len(reader.pages)
     if pages > MAX_PDF_PAGES:
@@ -73,6 +74,7 @@ def _pdf(raw: bytes) -> ExtractedDocument:
 
 
 def _text(raw: bytes) -> ExtractedDocument:
+    """Decode a UTF-8 upload into one parser-neutral source block."""
     return ExtractedDocument((TextBlock(raw.decode("utf-8-sig")),))
 
 
@@ -80,6 +82,7 @@ class ParserRegistry:
     """Select an extractor by registered format without changing the chunk strategy."""
 
     def __init__(self) -> None:
+        """Create independent parser and process-isolation capability registries."""
         self.isolated: set[str] = set()
         self.parsers: dict[str, Callable[[bytes], ExtractedDocument]] = {}
 

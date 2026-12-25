@@ -49,6 +49,7 @@ class LLMClient:
     """Negotiate structured output and bound transient retries."""
 
     def __init__(self, settings: Settings, client: httpx.AsyncClient) -> None:
+        """Bind provider settings and share JSON-mode negotiation across requests."""
         self.settings = settings
         self.client = client
         self.reachable: bool | None = None
@@ -102,6 +103,7 @@ class LLMClient:
         raise AssertionError("At least one LLM attempt is required")
 
     async def _request(self, messages: list[dict[str, str]], deadline: float | None) -> Generation:
+        """Negotiate provider output format and decode one strictly validated draft."""
         payload = {
             "model": self.settings.llm_model,
             "temperature": 0,
@@ -136,6 +138,7 @@ class LLMClient:
             raise LLMInvalidResponse from error
 
     async def _post(self, payload: dict, json_mode: bool, deadline: float | None) -> httpx.Response:
+        """Send one authenticated completion within the remaining evaluation deadline."""
         timeout = self.settings.llm_timeout_seconds if deadline is None else deadline - monotonic()
         if timeout <= 0:
             raise LLMTimeout

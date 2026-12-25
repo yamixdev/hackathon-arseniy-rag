@@ -12,6 +12,7 @@ class Snapshots:
     """Keep the authoritative publication intact when a process stops during projection."""
 
     def __init__(self, workdir: Path) -> None:
+        """Bind the managed snapshot root without modifying an active publication."""
         self.workdir = workdir
 
     def prepare(self) -> Path:

@@ -14,6 +14,7 @@ class ApiError(Exception):
     """An API-specific failure with a public message."""
 
     def __init__(self, status: int, code: str, message: str) -> None:
+        """Retain the public HTTP status, stable code and user-facing message."""
         super().__init__(message)
         self.status = status
         self.code = code

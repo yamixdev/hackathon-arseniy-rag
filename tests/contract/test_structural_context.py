@@ -152,6 +152,14 @@ def test_parent_context_obeys_the_same_text_window_budget():
     assert all(not item.context for item in evidence.fragments)
 
 
+def test_partially_used_budget_keeps_the_next_primary_source():
+    first = Fragment(1, "first", "First", "shared", "other", 1, None, "voltage", 1, 1)
+    second = replace(first, chunk_id=2, doc_id="second", text="current")
+    parent = replace(second, chunk_id=3, text="units")
+    result = build_evidence("voltage current", [first, replace(second, context=(parent,))], 2)
+    assert {item.chunk_id for item in result.fragments} == {1, 2}
+
+
 @pytest.mark.parametrize(
     "change",
     [

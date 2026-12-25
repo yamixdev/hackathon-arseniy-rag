@@ -1,15 +1,32 @@
 """Corpus, history and publication contracts."""
 
+import asyncio
 from datetime import date
 
 import pytest
 
-from app.application.errors import InfrastructureError
+from app.application.answering import AnswerQuestion
+from app.application.errors import IndexNotReady, InfrastructureError
+from app.application.models import AskCommand
 from app.domain.access import SearchScope
 from app.infrastructure.index_models import IndexedChunk, IndexedDocument
 from app.infrastructure.persistence.sqlite.database import Database
 from app.infrastructure.persistence.sqlite.documents import Documents
-from app.infrastructure.persistence.sqlite.knowledge import Knowledge
+from app.infrastructure.persistence.sqlite.knowledge import Knowledge, terms
+
+
+def test_historical_search_miss_checks_availability_at_the_requested_date(tmp_path):
+    database = Database(tmp_path / "history-miss.db")
+    database.initialize()
+    Documents(database).import_documents(
+        [record("Calibration sensor", start="2020-01-01", valid_to="2021-01-01")],
+        if_empty=False,
+    )
+    runner = AnswerQuestion(Knowledge(database), tokenize=terms)
+    reply = asyncio.run(runner.answer(AskCommand("weather", as_of=date(2020, 6, 1))))
+    assert reply.status == "no_answer"
+    with pytest.raises(IndexNotReady):
+        asyncio.run(runner.answer(AskCommand("weather", as_of=date(2022, 6, 1))))
 
 
 def record(text="old", start="2024-01-01", **kwargs):

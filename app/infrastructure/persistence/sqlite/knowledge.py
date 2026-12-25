@@ -133,6 +133,7 @@ class Knowledge:
     """Read scoped FTS5 candidates and corpus diagnostics."""
 
     def __init__(self, database: Database) -> None:
+        """Bind scoped retrieval and readiness queries to a database adapter."""
         self.db = database
 
     def stats(self, corpus_id: str = "default", *, as_of: date | None = None) -> IndexStats:

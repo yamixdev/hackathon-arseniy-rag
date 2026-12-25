@@ -152,6 +152,28 @@ def test_exact_version(chat):
     assert not calls
 
 
+def test_single_source_budget_keeps_linked_primary_in_http_response(chat):
+    client, docs, calls = chat
+    guide = doc("guide", "Protocol v.2.0")
+    guide.chunks[0].locator = "#/texts/0"
+    guide.chunks[0].page = 1
+    guide.chunks.append(
+        IndexedChunk(
+            text="Login password code 01",
+            section="Protocol v.2.0 / Login",
+            page=2,
+            locator="#/texts/1",
+            context_refs=["#/texts/0"],
+        )
+    )
+    docs.import_documents([guide], if_empty=False)
+    response = client.post("/api/ask", json={"question": "Login password code 2.0", "top_k": 1})
+    assert response.status_code == 200 and response.json()["status"] == "ok"
+    assert len(response.json()["sources"]) == 1
+    assert response.json()["sources"][0]["page"] == 2
+    assert "code 01" in calls[0]["fragments"][0]["text"]
+
+
 def test_long_evidence(chat):
     """Match and excerpt must identify the same passage."""
     client, docs, calls = chat

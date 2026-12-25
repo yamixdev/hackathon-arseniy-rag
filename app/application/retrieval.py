@@ -22,6 +22,7 @@ class LexicalReranker:
     """Promote rare query terms across authorized candidates without length penalties."""
 
     def __init__(self, tokenize: Callable[[str], list[str]]) -> None:
+        """Bind the tokenizer shared with candidate search and coverage checks."""
         self.tokenize = tokenize
 
     def rank(self, question: str, hits: list[Fragment]) -> list[Fragment]:
@@ -83,6 +84,7 @@ def _prioritize_versions(passages: list[Fragment], requested: set[str]) -> list[
 
 
 def _evidence_group(question: str, hit: Fragment) -> list[Fragment]:
+    """Keep the eligible primary and bounded context from its exact authorized revision."""
     contexts = (replace(item, text=focus(item.text, question), context=()) for item in hit.context)
     return [
         replace(hit, context=()),
@@ -98,6 +100,7 @@ def _evidence_group(question: str, hit: Fragment) -> list[Fragment]:
 
 
 def _phrase_strength(query: list[str], body: list[str]) -> int:
+    """Measure the longest exact query phrase without treating isolated words as phrases."""
     for length in range(min(5, len(query)), 2, -1):
         phrases = {tuple(query[i : i + length]) for i in range(len(query) - length + 1)}
         if any(tuple(body[i : i + length]) in phrases for i in range(len(body) - length + 1)):
@@ -106,6 +109,7 @@ def _phrase_strength(query: list[str], body: list[str]) -> int:
 
 
 def _named_section_order(question: str, passages: list[Fragment]) -> list[Fragment]:
+    """Prefer one explicitly named versioned section without narrowing comparisons."""
     titles = set()
     for hit in passages:
         for item in (hit, *hit.context):
@@ -128,12 +132,16 @@ def _complementary_order(
     passages: list[Fragment],
     tokenize: Callable[[str], list[str]],
 ) -> list[Fragment]:
+    """Cover complementary terms and local phrases before filling space with repeated facts."""
+
     def names(text: str) -> list[str]:
+        """Split joined Latin names for matching without rewriting source text or identifiers."""
         return tokenize(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", text))
 
     query = set(names(question))
 
     def related(text: str) -> set[str]:
+        """Collect query words and nearby pairs so table subjects retain their attributes."""
         features: set[str] = set()
         for line in text.splitlines():
             tokens = names(line)
@@ -213,10 +221,10 @@ def build_evidence(
         ]
         if not group:
             continue
-        if len(result) + len(group) > limit:
-            continue
         sections[section] = sections.get(section, 0) + 1
-        result.extend(group)
+        # Every eligible primary already passed version and relevance checks.
+        # Additional parent sources must not displace it when the budget is small.
+        result.extend(group[: limit - len(result)])
         if len(result) >= limit:
             break
     for passage in result:

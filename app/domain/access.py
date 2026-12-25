@@ -42,6 +42,7 @@ class SearchScope:
     include_shared: bool = True
 
     def __post_init__(self) -> None:
+        """Validate the corpus and company set before search permissions can be narrowed."""
         corpus(self.corpus_id)
         if not self.allowed <= COMPANY_IDS:
             raise DomainError("Unknown company")
@@ -72,6 +73,7 @@ class AccessGrant:
     include_shared: bool = True
 
     def __post_init__(self) -> None:
+        """Reject blank subjects and unknown company grants at the domain boundary."""
         if not self.subject_id.strip() or not self.companies <= COMPANY_IDS:
             raise DomainError("Invalid subject permissions")
 

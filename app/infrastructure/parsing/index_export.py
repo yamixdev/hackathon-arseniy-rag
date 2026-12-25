@@ -200,6 +200,7 @@ def spreadsheet_blocks(source: Path) -> list[dict]:
             last = get_column_letter(width)
 
             def line(values: list) -> str:
+                """Render spreadsheet values as Markdown cells while escaping literal separators."""
                 return (
                     "| "
                     + " | ".join("" if v is None else str(v).replace("|", "\\|") for v in values)

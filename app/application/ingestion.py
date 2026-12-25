@@ -45,6 +45,7 @@ class PreparedCorpus[T]:
     """Validated documents and the durable file-set identifier prepared for publication."""
 
     def __init__(self, documents: tuple[T, ...], snapshot: str, chunks: int) -> None:
+        """Retain the validated document set and its durable snapshot identity."""
         self.documents = documents
         self.snapshot = snapshot
         self.chunks = chunks
@@ -86,6 +87,7 @@ class ImportCorpus[T]:
     """Own the order that prevents incomplete conversion from reaching publication."""
 
     def __init__(self, source: CorpusSource[T], publisher: CorpusPublisher[T]) -> None:
+        """Bind preparation and publication boundaries for one strict corpus import."""
         self.source = source
         self.publisher = publisher
 

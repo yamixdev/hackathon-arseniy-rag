@@ -13,6 +13,7 @@ class ParsingCache:
     """Reuse only complete artifacts produced by compatible parser settings."""
 
     def __init__(self, root: Path) -> None:
+        """Select the managed directory for compatible extraction artifacts."""
         self.root = root
 
     def valid(self, directory: Path, key: str) -> dict | None:

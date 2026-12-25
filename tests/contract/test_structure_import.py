@@ -19,7 +19,8 @@ def block(text, page, kind="text", level=None, ref=None):
     return {"text": text, "page": page, "section": None, "kind": kind, "level": level, "ref": ref}
 
 
-def test_versioned_parent_is_preserved_in_nested_section(tmp_path):
+@pytest.mark.parametrize("limit", [1, 2, 8])
+def test_versioned_parent_is_preserved_in_nested_section(tmp_path, limit):
     blocks = [
         block("Aurora protocol v.2.5", 1, "section_header", 1, "#/texts/0"),
         block("Login codes", 2, "section_header", 2, "#/texts/1"),
@@ -40,14 +41,16 @@ def test_versioned_parent_is_preserved_in_nested_section(tmp_path):
         if_empty=False,
     )
     runner = AnswerQuestion(Knowledge(database), tokenize=terms)
-    result = asyncio.run(runner.answer(AskCommand("Aurora 2.5 Login code")))
+    result = asyncio.run(runner.answer(AskCommand("Aurora 2.5 Login code", top_k=limit)))
     assert result.status == "ok"
     assert any("01 means invalid password" in source.snippet for source in result.sources)
     assert any(source.page == 2 and "2.5" in (source.section or "") for source in result.sources)
 
 
-@pytest.mark.parametrize("separate_chapters", [False, True])
-def test_export_detects_table_continuation_across_pdf_pages(tmp_path, separate_chapters):
+@pytest.mark.parametrize(
+    "variant", ["continued", "different_chapter", "shifted", "new_header", "new_caption"]
+)
+def test_export_detects_table_continuation_across_pdf_pages(tmp_path, variant):
     source = tmp_path / "source"
     source.mkdir()
     path = source / "guide.pdf"
@@ -78,7 +81,7 @@ def test_export_detects_table_continuation_across_pdf_pages(tmp_path, separate_c
             "section": "Mappings",
         },
     ]
-    tables = [
+    tables: list[dict] = [
         {
             "data": {"num_cols": 3},
             "prov": [
@@ -96,7 +99,14 @@ def test_export_detects_table_continuation_across_pdf_pages(tmp_path, separate_c
         }
         for page, top, bottom in [(1, 650, 50), (2, 750, 100)]
     ]
-    if separate_chapters:
+    if variant == "shifted":
+        tables[1]["prov"][0]["bbox"].update(l=350, r=590)
+    if variant == "new_header":
+        blocks[1]["text"] = "| Item | Amount | 2026 |\n| --- | --- | --- |\n| A | 2 | 2026 |"
+        tables[1]["data"]["table_cells"] = [{"column_header": True}]
+    if variant == "new_caption":
+        blocks.insert(1, block("Table 2: independent measurements", 2, "caption", ref="#/texts/9"))
+    if variant == "different_chapter":
         blocks = [
             block("Protocol v.2.5", 1, "section_header", 1, "#/texts/0"),
             blocks[0],
@@ -128,7 +138,7 @@ def test_export_detects_table_continuation_across_pdf_pages(tmp_path, separate_c
         },
     )
     exported = export_documents({"documents": [entry]}, directory.parent, source)
-    if separate_chapters:
+    if variant != "continued":
         assert "#/tables/0" not in exported[0].chunks[-1].context_refs
     else:
         assert exported[0].chunks[1].context_refs == ["#/tables/0"]

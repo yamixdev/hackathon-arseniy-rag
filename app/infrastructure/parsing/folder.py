@@ -34,6 +34,7 @@ class FolderSource:
         options: ConversionOptions | None = None,
         force: bool = False,
     ) -> None:
+        """Retain the folder, corpus and conversion settings without running parsers."""
         self.source, self.workdir, self.db_path = source, workdir, db_path
         self.corpus_id, self.visibility = corpus_id, visibility
         self.manifest_path, self.options, self.force = manifest_path, options, force
@@ -139,6 +140,7 @@ class FolderPublisher:
     """Bind the prepared files to the same SQL transaction as the corpus."""
 
     def __init__(self, db_path: Path, corpus_id: str, source: Path) -> None:
+        """Bind the target database, corpus and diagnostic source directory."""
         self.database = Database(db_path)
         self.corpus_id = corpus_id
         self.source = source

@@ -45,6 +45,7 @@ def publish(db: sqlite3.Connection, doc_id: str, doc: IndexedDocument) -> None:
 def _insert_chunks(
     db: sqlite3.Connection, doc_id: str, revision: int, chunks: list[IndexedChunk]
 ) -> None:
+    """Insert revision-local chunks and resolve context links only within that revision."""
     identifiers = []
     for position, chunk in enumerate(chunks):
         body_terms = terms(chunk.text)

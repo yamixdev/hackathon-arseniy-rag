@@ -10,6 +10,7 @@ class Originals:
     """Store originals atomically before a transaction references their hash."""
 
     def __init__(self, db_path: Path) -> None:
+        """Locate the content-addressed original store beside its database."""
         self.root = db_path.with_name(db_path.name + ".originals")
 
     def path(self, digest: str) -> Path:

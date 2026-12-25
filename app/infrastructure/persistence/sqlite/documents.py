@@ -19,6 +19,7 @@ class Documents:
     """Write-side adapter with legacy catalog methods for existing CLI consumers."""
 
     def __init__(self, database: Database) -> None:
+        """Bind document writes and their compatible read-side adapter entry points."""
         self.db = database
 
     def get(self, doc_id: str, corpus_id: str = "default") -> dict | None:
@@ -38,6 +39,7 @@ class Documents:
         return Catalog(self.db).list_documents(company, doc_type, q, limit, offset, corpus_id)
 
     def _change(self, doc_id: str, corpus_id: str, action: str) -> bool:
+        """Apply a lifecycle transition, invalidate answers and queue unreferenced artifacts."""
         statements = {
             "delete": "UPDATE documents SET deleted=1 WHERE id=? AND deleted=0",
             "restore": "UPDATE documents SET deleted=0 WHERE id=? AND deleted<>0",
@@ -294,6 +296,7 @@ class SQLitePublication:
     """All writes on the same connection. No I/O outside the database."""
 
     def __init__(self, db: sqlite3.Connection, corpus_id: str, source_root: str | None) -> None:
+        """Bind one transaction, corpus and optional mirrored source directory."""
         self.db = db
         self.corpus_id = corpus_id
         self.source_root = source_root
@@ -338,6 +341,7 @@ class SQLitePublication:
     def _upsert(
         db: sqlite3.Connection, document: str, corpus_id: str, doc: IndexedDocument
     ) -> None:
+        """Update document metadata without reviving an explicitly manually deleted source."""
         db.execute(
             """INSERT INTO documents(id,
  logical_id,

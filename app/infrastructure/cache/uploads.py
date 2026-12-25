@@ -18,9 +18,11 @@ class UploadedContentCache:
     """Reuse extraction while permitting a new chunking strategy without parsing again."""
 
     def __init__(self, database_path: Path) -> None:
+        """Keep uploaded extraction beside its database in an independent directory."""
         self.root = database_path.with_name(database_path.name + ".extracted")
 
     def _path(self, digest: str, suffix: str) -> Path:
+        """Derive the extraction cache key from source digest, format and parser version."""
         Originals(self.root).path(digest)
         configuration = f"1:{suffix.casefold()}:{version('pypdf')}"
         key = hashlib.sha256(configuration.encode()).hexdigest()[:16]

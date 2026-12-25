@@ -25,6 +25,7 @@ class Period:
     end: date | None = None
 
     def __post_init__(self) -> None:
+        """Enforce a nonempty inclusive-start, exclusive-end validity period."""
         if self.end is not None and self.end <= self.start:
             raise DomainError("Invalid effective period")
 

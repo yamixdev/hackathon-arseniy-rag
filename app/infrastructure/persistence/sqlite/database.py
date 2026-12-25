@@ -14,6 +14,7 @@ class Database:
     """Manage short-lived SQLite connections for one database."""
 
     def __init__(self, path: Path) -> None:
+        """Retain the database path; initialization and connections remain explicit."""
         self.path = path
 
     @contextmanager

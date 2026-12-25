@@ -12,6 +12,7 @@ class Search:
     """Keep API error policy out of retrieval adapters."""
 
     def __init__(self, retriever: Retriever) -> None:
+        """Bind a retriever without exposing storage details to presentation."""
         self.retriever = retriever
 
     def search(
