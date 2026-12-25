@@ -25,6 +25,7 @@ web/dist/
 .pytest_cache/
 .ruff_cache/
 .dsh-tmp/
+graphify-out/
 *.zip
 
 # Source documents are supplied separately.
