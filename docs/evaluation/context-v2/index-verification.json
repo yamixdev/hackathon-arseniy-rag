@@ -1,0 +1,51 @@
+{
+  "commit": "e226252c22037a5343e3826ef9582c44d18bb4f1a3856c1ecc359ed0eec72aa2",
+  "all_pdf_hashes_match": true,
+  "index_sha256": "c2ed6a0d84954bcbf7ffb9b3b0a8afb269e52cfdb835d6b5c6bc3651db56207c",
+  "stats": {
+    "documents": 5,
+    "chunks": 190,
+    "stored_chunks": 190,
+    "indexed_at": "2026-12-25T09:46:02Z"
+  },
+  "context_links": 207,
+  "documents": [
+    {
+      "doc_id": "kb-0aec38bb31879af72c5d",
+      "sha256": "1f955df7f2f161ba5b8209897f05bd8937f2c09e7253f9a44d797790bb601834",
+      "pages": 2,
+      "chunks": 5
+    },
+    {
+      "doc_id": "kb-e301e4bc8f3d9101ba32",
+      "sha256": "96da43f337f25d84acc080e344784db0d2727c43073561f35f065fe6384bb900",
+      "pages": 2,
+      "chunks": 5
+    },
+    {
+      "doc_id": "kb-ce5a078b63bb39322195",
+      "sha256": "0bf48f093b0c5b3e1dbe5d07c28ec74052952240b289ee9c0246a8c771ca0e1d",
+      "pages": 1,
+      "chunks": 2
+    },
+    {
+      "doc_id": "kb-32da42dd6bcc33284b39",
+      "sha256": "5c698655d4f4a8c575ced7c51c789fc2207cc6cf26ebd3416a03610893ba3fd1",
+      "pages": 30,
+      "chunks": 165
+    },
+    {
+      "doc_id": "kb-7e1eedae7886e8c268c0",
+      "sha256": "6b41881dab6d74bafaea34e22a2f52b275b9e9a62b407c0c0badeb3c73960483",
+      "pages": 5,
+      "chunks": 13
+    }
+  ],
+  "holdout_freeze": {
+    "frozen_at": "2026-12-25T09:22:28.582832+00:00",
+    "questions_sha256": "a0ee15215db6f67731eb5f241600bb70266ed301d138d769d0155f4b38e39449",
+    "gold_sha256": "86e1bf1d40f693094165eff3c2000123a06e52568f894aa12971f1b5fcef547f",
+    "catalog_sha256": "0197c5f0e7517046f02df12c578d251b38396477ff91176f342f86fb3cf681d5",
+    "policy": "Новые формулировки фиксируются до изменений кода. Не прогонять и не использовать ответы для настройки до завершения реализации. Те же исходные факты, не независимая человеческая разметка."
+  }
+}

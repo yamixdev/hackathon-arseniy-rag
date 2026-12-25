@@ -1,0 +1,44 @@
+{
+  "paraphrases": {
+    "questions": 24,
+    "answerable": 20,
+    "unanswerable": 4,
+    "full_correct": 16,
+    "full_correct_answerable": 12,
+    "false_refusals": 6,
+    "correct_abstentions": 4,
+    "supported_facts": 26,
+    "required_facts": 41,
+    "citation_sources": 22,
+    "invalid_citation_sources": 0,
+    "generation_errors": 0,
+    "llm_calls": 15,
+    "total_pipeline_seconds": 16.82,
+    "median_pipeline_ms": 826.22,
+    "p95_pipeline_ms": 1562.8,
+    "candidates_at_8": {
+      "any_question_hit": 19,
+      "all_question_locations_hit": 18,
+      "matched_locations": 22,
+      "expected_locations": 27
+    },
+    "candidates_at_50": {
+      "any_question_hit": 20,
+      "all_question_locations_hit": 20,
+      "matched_locations": 27,
+      "expected_locations": 27
+    },
+    "evidence": {
+      "any_question_hit": 14,
+      "all_question_locations_hit": 14,
+      "matched_locations": 16,
+      "expected_locations": 27
+    },
+    "citations": {
+      "any_question_hit": 14,
+      "all_question_locations_hit": 13,
+      "matched_locations": 15,
+      "expected_locations": 27
+    }
+  }
+}

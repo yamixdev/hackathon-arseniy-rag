@@ -1,0 +1,13 @@
+{
+  "assessment": "Смысловая проверка ассистентом по эталонным фактам, PDF и выбранным фрагментам. Независимая человеческая оценка не проводилась.",
+  "hash_normalization": "utf8_lf",
+  "gold_sha256": "86e1bf1d40f693094165eff3c2000123a06e52568f894aa12971f1b5fcef547f",
+  "catalog_sha256": "0197c5f0e7517046f02df12c578d251b38396477ff91176f342f86fb3cf681d5",
+  "reviews_sha256": "0ff726c80d339cc3d2603c1c3c49818d096deae8cfa3ede55cf9b0a773befd3a",
+  "runs_sha256": {
+    "paraphrases": "ae360e5ff8b8053210e17f64556ec95e98d5c24182cbef8181b9f2176b7c5e04"
+  },
+  "local_trace_sha256": {
+    "paraphrases": "99f422d6480ab1c32137404d3839962c3a04924b45c79977ee842ada019f50c9"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "observations": [
+    {
+      "id": "rag-036",
+      "same_messages": true,
+      "pilot_messages_sha256": "e960d6f28e4fd75aded8fb576f24dc79413915a1582ff6e6aa9bdf20e08fc40d",
+      "final_messages_sha256": "e960d6f28e4fd75aded8fb576f24dc79413915a1582ff6e6aa9bdf20e08fc40d"
+    },
+    {
+      "id": "rag-038",
+      "same_messages": true,
+      "pilot_messages_sha256": "a9fd4fbb3d1c66840cefddf3c3113bb9f0e09d80b53d961eac92b98cc6fb5150",
+      "final_messages_sha256": "a9fd4fbb3d1c66840cefddf3c3113bb9f0e09d80b53d961eac92b98cc6fb5150"
+    }
+  ],
+  "note": "Сообщения восстановлены из полных трасс и неизменившегося prompt. Полные HTTP-конверты и внутреннее состояние провайдера не протоколировались."
+}

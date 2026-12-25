@@ -1,0 +1,44 @@
+{
+  "regression-final": {
+    "questions": 40,
+    "answerable": 36,
+    "unanswerable": 4,
+    "full_correct": 38,
+    "full_correct_answerable": 35,
+    "false_refusals": 0,
+    "correct_abstentions": 3,
+    "supported_facts": 70,
+    "required_facts": 71,
+    "citation_sources": 50,
+    "invalid_citation_sources": 1,
+    "generation_errors": 0,
+    "llm_calls": 37,
+    "total_pipeline_seconds": 36.54,
+    "median_pipeline_ms": 907.47,
+    "p95_pipeline_ms": 1484.75,
+    "candidates_at_8": {
+      "any_question_hit": 36,
+      "all_question_locations_hit": 34,
+      "matched_locations": 41,
+      "expected_locations": 43
+    },
+    "candidates_at_50": {
+      "any_question_hit": 36,
+      "all_question_locations_hit": 36,
+      "matched_locations": 43,
+      "expected_locations": 43
+    },
+    "evidence": {
+      "any_question_hit": 36,
+      "all_question_locations_hit": 36,
+      "matched_locations": 43,
+      "expected_locations": 43
+    },
+    "citations": {
+      "any_question_hit": 36,
+      "all_question_locations_hit": 34,
+      "matched_locations": 40,
+      "expected_locations": 43
+    }
+  }
+}

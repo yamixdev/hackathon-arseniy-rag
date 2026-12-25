@@ -43,6 +43,10 @@ docker compose up --build
 [Отчет о двух прогонах текущей LLM](docs/evaluation/corpus-v1/REPORT.md)
 содержит исходную оценку, исправления, повторные результаты и оставшиеся ошибки.
 
+[Следующий этап проверки](docs/evaluation/context-v2/REPORT.md) включает контекст
+разделов и таблиц, итоговый прогон 40 вопросов и проверку
+[24 отложенных перефразировок](examples/evaluation/paraphrases-v1/README.md).
+
 ## DeepSeek или свой сервер модели
 
 Если используете API организаторов, возьмите [`.env.example`](.env.example)

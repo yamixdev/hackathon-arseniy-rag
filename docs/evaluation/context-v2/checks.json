@@ -1,0 +1,15 @@
+{
+  "python_tests_passed": 163,
+  "javascript_tests_passed": 2,
+  "coverage_with_branches_percent": 91.53,
+  "domain_percent": 100,
+  "application_percent": 94.11,
+  "infrastructure_percent": 88.95,
+  "presentation_percent": 92.42,
+  "ruff": "passed",
+  "format": "passed",
+  "ty": "passed",
+  "architecture_tests": "passed as part of pytest",
+  "docker_smoke": "not run; no running Docker Engine",
+  "commit_under_test": "e226252c22037a5343e3826ef9582c44d18bb4f1a3856c1ecc359ed0eec72aa2"
+}
