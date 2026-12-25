@@ -35,6 +35,13 @@ STOP_WORDS = frozenset(
         "какие",
         "каких",
         "какой",
+        "какое",
+        "каком",
+        "какова",
+        "каков",
+        "каковы",
+        "чем",
+        "чему",
         "когда",
         "кто",
         "ли",
@@ -68,6 +75,16 @@ STOP_WORDS = frozenset(
         "что",
         "чтобы",
         "это",
+        "этот",
+        "этого",
+        "этой",
+        "этом",
+        "эти",
+        "этих",
+        "указан",
+        "указана",
+        "указаны",
+        "указано",
         "я",
         "вы",
     ]
@@ -217,7 +234,8 @@ class Knowledge:
             seen.add(content_key)
             visibility = json.loads(row["visibility"])
             matched = query_terms.intersection(
-                (row["tokens"] + " " + row["section_tokens"]).split()
+                set((row["tokens"] + " " + row["section_tokens"]).split())
+                | set(terms(row["title"]))
             )
             fragments.append(
                 Fragment(

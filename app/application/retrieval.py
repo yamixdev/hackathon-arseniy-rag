@@ -1,7 +1,10 @@
 """Select eligible passages before building any provider messages."""
 
 import re
+from collections import Counter
+from collections.abc import Callable
 from dataclasses import replace
+from math import log
 
 from app.application.validation import excerpt
 from app.domain.evidence import VERSION, EvidenceSet, Fragment, focus, matches_version
@@ -13,6 +16,22 @@ class PreserveOrder:
     def rank(self, question: str, hits: list[Fragment]) -> list[Fragment]:
         """Pass the already ordered results through."""
         return hits
+
+
+class LexicalReranker:
+    """Promote rare query terms across authorized candidates without length penalties."""
+
+    def __init__(self, tokenize: Callable[[str], list[str]]) -> None:
+        self.tokenize = tokenize
+
+    def rank(self, question: str, hits: list[Fragment]) -> list[Fragment]:
+        """Use local inverse frequency so shared headers do not hide specific table rows."""
+        query = set(self.tokenize(question))
+        matches = [query.intersection(self.tokenize(hit.text)) for hit in hits]
+        counts = Counter(term for match in matches for term in match)
+        weights = {term: 1 + log((len(hits) + 1) / (count + 1)) for term, count in counts.items()}
+        scores = [sum(weights[term] for term in match) for match in matches]
+        return [hit for _, hit in sorted(zip(scores, hits), key=lambda row: -row[0])]
 
 
 def eligible_passages(

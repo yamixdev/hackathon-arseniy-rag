@@ -17,6 +17,7 @@ from app.application.diagnostics import Diagnostics, ModelStatus
 from app.application.documents import UploadPolicy
 from app.application.evaluation import Evaluations
 from app.application.jobs import Jobs
+from app.application.retrieval import LexicalReranker
 from app.application.search import Search
 from app.application.services import Services
 from app.bootstrap.config import VERSION, Settings
@@ -77,6 +78,7 @@ def create_app(
                 tokenize=terms,
                 event=structlog.get_logger().info,
                 generator=app.state.llm if settings.llm_configured else None,
+                reranker=LexicalReranker(terms),
                 require_model=settings.llm_mode == "real",
                 threshold=settings.abstain_threshold,
                 top_k=settings.top_k,

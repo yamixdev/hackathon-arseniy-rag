@@ -1,6 +1,7 @@
 """Build the existing backend index from reviewed conversion artifacts."""
 
 import json
+import re
 from pathlib import Path
 
 from app.infrastructure.index_models import IndexedChunk, IndexedDocument
@@ -30,9 +31,23 @@ def split_text(text: str, size: int, overlap: int) -> list[str]:
     return parts
 
 
+def _compact_table_lines(text: str) -> list[str]:
+    """Remove layout padding while preserving data cells containing literal dashes."""
+    # Docling pads Markdown cells for display; padding must not consume the chunk budget.
+    lines = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", line)]
+        if all(re.fullmatch(r":?-+:?", cell) for cell in cells if cell):
+            cells = [re.sub(r"-{3,}", "---", cell) for cell in cells]
+        lines.append(" | ".join(cells).strip())
+    return lines
+
+
 def split_table(text: str, size: int) -> list[str]:
     """Split Markdown tables between rows, repeating their column headers."""
-    lines = [line for line in text.splitlines() if line.strip()]
+    lines = _compact_table_lines(text)
     if len(lines) < 3:
         if len(text) > 25_000:
             raise ValueError("Table exceeds the backend limit and has no separable rows")
